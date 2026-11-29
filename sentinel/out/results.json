@@ -1,0 +1,130 @@
+{
+  "BTCUSD": {
+    "symbol": "BTCUSD",
+    "period": [
+      "2025-01-14",
+      "2026-11-27"
+    ],
+    "n_signals": 297,
+    "years": 1.87,
+    "baseline": {
+      "label": "Trading Bot today (every alert executed)",
+      "total_return": -0.555656961764442,
+      "cagr": -0.35236091955638904,
+      "max_drawdown": -0.6442517445594316,
+      "trades_taken": 297,
+      "win_rate": 0.2558922558922559,
+      "avg_trade": -0.0021877181332274455,
+      "sharpe_per_trade": -0.8103182610277494
+    },
+    "guard_only": {
+      "label": "Pre-trade Guard only",
+      "total_return": -0.2449568356518257,
+      "cagr": -0.13970596808794122,
+      "max_drawdown": -0.2793031650423281,
+      "trades_taken": 88,
+      "win_rate": 0.2159090909090909,
+      "avg_trade": -0.0028413946351461498,
+      "sharpe_per_trade": -0.7184404717662807
+    },
+    "sentinel": {
+      "label": "Sentinel (Guard + Drift monitor)",
+      "total_return": -0.2483421334564504,
+      "cagr": -0.14177387410064424,
+      "max_drawdown": -0.2825344682689299,
+      "trades_taken": 76,
+      "win_rate": 0.21052631578947367,
+      "avg_trade": -0.0034406315886708937,
+      "sharpe_per_trade": -0.8535216806664047
+    },
+    "blocked": {
+      "n": 209,
+      "share": 0.7037037037037037,
+      "losers_in_blocked": 0.7272727272727273,
+      "losers_in_baseline": 0.7441077441077442,
+      "loss_avoided": 2.4215910428025103,
+      "profit_forgone": 2.066477520123542
+    },
+    "edge_map_bps": {
+      "Choppy": {
+        "Low vol": -12.2,
+        "Mid vol": -23.6,
+        "High vol": -82.4
+      },
+      "Mixed": {
+        "Low vol": 98.2,
+        "Mid vol": -27.8,
+        "High vol": -50.4
+      },
+      "Trending": {
+        "Low vol": 70.6,
+        "Mid vol": 34.2,
+        "High vol": -73.6
+      }
+    }
+  },
+  "ETHUSD": {
+    "symbol": "ETHUSD",
+    "period": [
+      "2024-12-15",
+      "2026-11-27"
+    ],
+    "n_signals": 331,
+    "years": 1.95,
+    "baseline": {
+      "label": "Trading Bot today (every alert executed)",
+      "total_return": -0.7602939109811613,
+      "cagr": -0.5194035169649727,
+      "max_drawdown": -0.8210672981885215,
+      "trades_taken": 331,
+      "win_rate": 0.25075528700906347,
+      "avg_trade": -0.002926749242120499,
+      "sharpe_per_trade": -0.6811954107390008
+    },
+    "guard_only": {
+      "label": "Pre-trade Guard only",
+      "total_return": -0.44335560008373365,
+      "cagr": -0.259570730798821,
+      "max_drawdown": -0.4627810786723008,
+      "trades_taken": 86,
+      "win_rate": 0.2441860465116279,
+      "avg_trade": -0.006273740063432409,
+      "sharpe_per_trade": -1.2587632134290743
+    },
+    "sentinel": {
+      "label": "Sentinel (Guard + Drift monitor)",
+      "total_return": -0.39366371322151783,
+      "cagr": -0.22636895851051542,
+      "max_drawdown": -0.4353166302669711,
+      "trades_taken": 84,
+      "win_rate": 0.23809523809523808,
+      "avg_trade": -0.0054415722425156235,
+      "sharpe_per_trade": -1.0973826487698182
+    },
+    "blocked": {
+      "n": 245,
+      "share": 0.7401812688821753,
+      "losers_in_blocked": 0.746938775510204,
+      "losers_in_baseline": 0.7492447129909365,
+      "loss_avoided": 4.21222751655452,
+      "profit_forgone": 3.8350447099263296
+    },
+    "edge_map_bps": {
+      "Choppy": {
+        "Low vol": 72.4,
+        "Mid vol": -107.1,
+        "High vol": 20.2
+      },
+      "Mixed": {
+        "Low vol": 101.1,
+        "Mid vol": -49.3,
+        "High vol": -139.2
+      },
+      "Trending": {
+        "Low vol": 220.2,
+        "Mid vol": 31.4,
+        "High vol": -210.0
+      }
+    }
+  }
+}
