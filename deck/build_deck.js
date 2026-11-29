@@ -107,7 +107,7 @@ function arrow(slide, x1, y1, x2, y2, color = HEX.muted) {
   s.addText("01 · SELECTED FEATURES & PRODUCT UNDERSTANDING", { placeholder: "kicker" });
   s.addText([{ text: "SENTINEL", options: { color: S.cyan } },
              { text: " — an AI guard-rail between a strategy's signal and the order it sends" }], { placeholder: "title" });
-  txt(s, "Team: <Team Name>   ·   Team ID: <Techfest ID>   ·   Features: Trading Bot + Algo Builder (one unified solution)",
+  txt(s, "Team SuperOX  ·  Team ID: TM-5C50B34F38E  ·  Competition ID: ATI-17440DE5D84E  ·  Leader: Ronit Raheja  ·  Features: Trading Bot + Algo Builder",
       { x: M, y: 1.3, w: 12.3, h: 0.28, fontSize: 11.5, color: S.muted, italic: true });
 
   // two feature cards
