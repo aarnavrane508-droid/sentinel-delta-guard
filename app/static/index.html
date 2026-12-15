@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sentinel · AI guard for Delta Exchange Trading Bot</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/vendor/chart.umd.min.js"></script>
+<script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo">◆</span> <b>SENTINEL</b> <span class="muted">AI guard-rail for Delta Exchange Trading Bot + Algo Builder</span></div>
+  <div class="pills" id="statusPills"></div>
+</header>
+
+<section class="marketbar card">
+  <div class="symtabs" id="symTabs"></div>
+  <div class="mstats" id="mStats"><span class="muted">Loading live Delta market data…</span></div>
+  <div id="miniChart" class="minichart"></div>
+</section>
+
+<nav class="stepper">
+  <a href="#s1"><b>1</b> Strategy & Health Contract</a>
+  <a href="#s2"><b>2</b> Alert → Sentinel decision</a>
+  <a href="#s3"><b>3</b> Order on Delta</a>
+  <a href="#s4"><b>4</b> Protect open position</a>
+  <a href="#s5"><b>5</b> Value for Delta</a>
+  <a href="#s6"><b>6</b> Activity log</a>
+</nav>
+
+<main class="grid">
+  <!-- 1. strategy / contract -->
+  <section class="card" id="s1">
+    <h2><span class="num">1</span> Your strategy's Health Contract</h2>
+    <p class="muted small">Pick the TradingView / Algo Builder strategy your bot runs. Sentinel backtests it on Delta's own 1h history and learns where it makes and loses money.</p>
+    <div class="row">
+      <label>Strategy <select id="strategy"></select></label>
+    </div>
+    <div id="contractBox" class="loading">Building contract from Delta history…</div>
+  </section>
+
+  <!-- 2. alert + decision -->
+  <section class="card" id="s2">
+    <h2><span class="num">2</span> An alert arrives → Sentinel decides</h2>
+    <p class="muted small">This is what a TradingView webhook would send. Change anything and run the check again.</p>
+    <form id="alertForm" class="form">
+      <div class="seg" id="sideSeg">
+        <button type="button" data-side="buy" class="on buy">BUY / long</button>
+        <button type="button" data-side="sell" class="sell">SELL / short</button>
+      </div>
+      <label>Size (contracts) <input type="number" id="size" value="50" min="1"></label>
+      <label>Leverage (×) <input type="number" id="leverage" value="20" min="1" max="200"></label>
+      <label>Account equity ($) <input type="number" id="equity" value="1000" min="1"></label>
+      <label>Max risk per trade (%) <input type="number" id="risk" value="1" step="0.1" min="0.1"></label>
+      <label>Max slippage (bps) <input type="number" id="slip" value="10" min="1"></label>
+      <label class="wide">Market scenario <select id="scenario"><option value="live">Live now (Delta real-time)</option></select></label>
+      <details class="wide"><summary>Alert hygiene inputs</summary>
+        <label>Alert id <input type="text" id="alertId" placeholder="e.g. tv-123 (repeat to test duplicates)"></label>
+        <label>Alert age (s) <input type="number" id="alertAge" value="0" min="0"></label>
+      </details>
+      <button type="submit" class="primary wide" id="checkBtn">Run Sentinel check</button>
+    </form>
+    <div id="decisionBox"></div>
+  </section>
+
+  <!-- 3. execution -->
+  <section class="card" id="s3">
+    <h2><span class="num">3</span> Send the order to Delta</h2>
+    <p class="muted small" id="execHint">Run a check first. Sentinel sends only what it approved: the resized size and leverage. You can override it, and the override is logged.</p>
+    <div class="btnrow">
+      <button id="sendBtn" class="primary" disabled>Send approved order</button>
+      <button id="overrideBtn" class="ghost" disabled>Override: send original</button>
+    </div>
+    <div id="execBox"></div>
+    <div class="webhook">
+      <h3>Connect TradingView</h3>
+      <p class="small muted">Point a TradingView alert's webhook at this URL. Every alert goes through the same checks, and approved orders are placed automatically.</p>
+      <code id="webhookUrl"></code>
+      <pre id="webhookCurl" class="small"></pre>
+    </div>
+  </section>
+
+  <!-- 4. protect -->
+  <section class="card" id="s4">
+    <h2><span class="num">4</span> Protect an open position (overnight risk)</h2>
+    <p class="muted small">Sentinel estimates how much an open position could lose before you check it again. If that is over your limit, it prepares a reduce-only hedge order.</p>
+    <div class="form">
+      <label>Position (contracts, − = short) <input type="number" id="pSize" value="300"></label>
+      <label>Horizon (hours) <input type="number" id="pHorizon" value="12" min="1"></label>
+      <label>Max acceptable loss ($) <input type="number" id="pLimit" value="150" min="1"></label>
+      <label class="wide">Scenario <select id="pScenario"><option value="live">Live now</option></select></label>
+      <button class="ghost" id="loadPosBtn" type="button">Load my Delta positions</button>
+      <button class="primary" id="protectBtn" type="button">Check position risk</button>
+    </div>
+    <div id="posList" class="small"></div>
+    <div id="protectBox"></div>
+  </section>
+
+  <!-- 5. value -->
+  <section class="card span2" id="s5">
+    <h2><span class="num">5</span> Value for Delta: what protected bot users are worth</h2>
+    <p class="muted small">Cohort simulation on Delta's real history: simulated Trading Bot users start every week on all 4 strategies and both coins, run for 90 days, and quit if they lose a set share of their capital. We compare trading every alert (today) with trading through Sentinel's walk-forward decisions.</p>
+    <div class="form five">
+      <label>Trading Bot users <input type="number" id="vUsers" value="10000" min="1"></label>
+      <label>Starting capital ($) <input type="number" id="vCap" value="1000" min="1"></label>
+      <label>Exposure (× equity) <input type="number" id="vExp" value="3" step="0.5" min="0.5"></label>
+      <label>User quits after losing (%) <input type="number" id="vChurn" value="50" min="5" max="95"></label>
+      <label>Delta taker fee (%) <input type="number" id="vFee" value="0.05" step="0.01" min="0"></label>
+      <button class="primary" id="valueBtn" type="button">Recalculate</button>
+    </div>
+    <div id="valueBox" class="loading">Simulating…</div>
+  </section>
+
+  <!-- 6. log -->
+  <section class="card span2" id="s6">
+    <h2><span class="num">6</span> Activity log <span class="muted small">(decisions, Delta orders, and paper P&L of blocked trades)</span></h2>
+    <div id="logBox"></div>
+  </section>
+</main>
+<footer class="muted small">Market data: Delta Exchange India production API (live). Orders: your own Delta API key on the configured environment. All decisions are computed live by the code in this repository; nothing is scripted.</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>
