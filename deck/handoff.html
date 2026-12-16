@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sentinel handoff</title>
+<meta name="claude:search" content="A one-page project handoff for Sentinel, an AI pre-trade guard for Delta Exchange's Trading Bot built for a Techfest hackathon. It summarises the problem, the solution, round 2 rules and scoring, what is built, test results and next steps. Clean white page with a flow diagram of the trader journey and bar comparisons.">
+<link href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f1217);--ink:light-dark(#10131a,#e6e9ef);--mut:light-dark(#596070,#9aa3b2);--red:#c1121f;--blue:light-dark(#0b4f8a,#6aa8e0);--line:light-dark(#dde1e8,#262b35)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Literata,Georgia,serif;overflow-x:clip}
+main{max-width:1080px;margin:auto;padding:32px 18px 48px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 10px;font-weight:600}
+h2{font-size:22px;margin:36px 0 10px;font-weight:600}
+p,li{max-width:70ch}.mut{color:var(--mut);font-size:14px}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:22px 0}
+.flow div{border:1.5px solid var(--blue);border-radius:8px;padding:12px;font-size:15px}
+.flow b{display:block;color:var(--blue)}
+.flow .g{border-color:var(--red)}.flow .g b{color:var(--red)}
+.row{display:grid;grid-template-columns:11em 1fr;gap:10px;align-items:center;margin:8px 0;font-size:15px}
+.bar{height:22px;border-radius:4px;color:#fff;font-size:13px;padding:0 8px;line-height:22px;white-space:nowrap}
+.a{background:var(--red)}.b{background:var(--blue)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}
+table{border-collapse:collapse;width:100%;font-size:15px}td{border-bottom:1px solid var(--line);padding:6px 4px}td:last-child{text-align:right}
+code{font-size:14px;overflow-wrap:anywhere}
+ol li,ul li{margin:4px 0}
+</style></head><body><main>
+<p class="mut">Team SuperOX · Delta Exchange × Techfest 2026-27 · Round 2 hackathon (round 1 cleared)</p>
+<h1>Sentinel guards every bot order before it reaches Delta</h1>
+<p><b>Problem:</b> Delta's Trading Bot executes every TradingView alert blindly, even when the market no longer looks like the one the strategy was tested on. <b>Solution:</b> an AI guard between alert and order that allows, resizes, blocks or hedges it, with a plain-English reason. It can never make a trade bigger.</p>
+
+<div class="flow" id="flow"></div>
+
+<div class="cols">
+<div>
+<h2>Value for Delta (app's own numbers)</h2>
+<div id="bars"></div>
+<p class="mut">750 simulated bot users on real Delta history, default inputs. First-quarter volume falls about 17%; at a 30% quit threshold the lifetime gain is about +17%.</p>
+</div>
+<div>
+<h2>Round 2 scoring (100)</h2>
+<table id="score"></table>
+<p class="mut">Build and shortlisting 17 Dec; top 10 demo live 18 Dec (7-minute demo, 3 minutes Q&amp;A). Submit: live web link, repo, 2-page README.</p>
+</div>
+</div>
+
+<h2>What is built</h2>
+<p>Repo <code>ronraheja00-gif/TradingChallenege-</code>, branch <code>claude/brave-cray-autug1</code>. FastAPI backend plus a one-page web UI in <code>app/</code>: live Delta India market data, HMAC-signed orders to Delta's testnet, 7 pre-trade checks, drift monitor, hedge for open positions, TradingView webhook, value model, activity log. Round 1 deck in <code>deck/</code>, proof-of-concept in <code>sentinel/</code>.</p>
+<p class="mut">Tested: all endpoints on live data; the UI driven in a headless browser; the order path reaches testnet (dummy key rejected as expected). Not yet tested: a real order with the team's key.</p>
+
+<div class="cols">
+<div>
+<h2>Where we stopped</h2>
+<ul>
+<li>Demo-account API key created (Trading permission, 2FA on, about ₹8.5K of virtual money).</li>
+<li>Delta only accepts trading keys from whitelisted Indian IP addresses; the home IP is whitelisted.</li>
+<li>Running locally on Windows; dependency pins were loosened after <code>py -3.12</code> failed.</li>
+<li>Never paste the key or secret into chat.</li>
+</ul>
+</div>
+<div>
+<h2>Next steps</h2>
+<ol>
+<li>Run locally and place a real demo order, then send a hedge.</li>
+<li>Host on a fixed Indian IP: a Mumbai cloud server (about $5 a month) or the laptop plus a Cloudflare Tunnel. Render won't work.</li>
+<li>Put the live URL in <code>README.md</code> and submit.</li>
+<li>Prepare the 7-minute demo and Q&amp;A.</li>
+</ol>
+</div>
+</div>
+<h2>Run locally (PowerShell)</h2>
+<pre><code>py -m pip install -r requirements.txt
+$env:DELTA_API_KEY="..."; $env:DELTA_API_SECRET="..."; $env:DELTA_ENV="testnet"
+py -m uvicorn app.main:app --port 8000</code></pre>
+</main>
+<script>{
+const F=[["1 Strategy","Health Contract: backtest, grade, regime edge map"],["2 Alert","From TradingView or the form"],["3 Decide","Allow, resize or block, with reasons",1],["4 Order","Real order on Delta testnet"],["5 Protect","Overnight risk check, reduce-only hedge",1],["6 Value","Retention and fees for Delta"]];
+document.getElementById('flow').innerHTML=F.map(f=>`<div class="${f[2]?'g':''}"><b>${f[0]}</b>${f[1]}</div>`).join('');
+const B=[["Still trading after 90 days",55,79,"%"],["Lifetime fees per user",160,284,"$"],["Lifetime (quarters)",2.2,4.8,""]];
+document.getElementById('bars').innerHTML=B.map(([k,a,b,u])=>{const m=Math.max(a,b),f=x=>u=="$"?"$"+x:x+u;return `<div class="row"><span>${k}</span><div><div class="bar a" style="width:${a/m*100}%">Today ${f(a)}</div><div class="bar b" style="width:${b/m*100}%;margin-top:3px">Sentinel ${f(b)}</div></div></div>`}).join('');
+const S=[["Working demo",25],["Value for Delta",25],["Quality of the AI",15],["Trader experience",15],["Could Delta ship it",10],["Presentation and Q&A",10]];
+document.getElementById('score').innerHTML=S.map(s=>`<tr><td>${s[0]}</td><td>${s[1]}</td></tr>`).join('');
+}</script>
+</body></html>
