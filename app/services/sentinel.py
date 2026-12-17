@@ -84,6 +84,14 @@ class SentinelService:
         self.warm_error: str | None = None
 
     # ------------------------------------------------------------------ lifecycle
+    def prewarm_studies(self) -> None:
+        """Night Watch history study takes ~15 s per symbol: the server pre-computes it after warm-up."""
+        for sym in SYMBOLS:
+            try:
+                self.watch.study(sym)
+            except Exception as e:  # noqa: BLE001 - optional; the endpoint computes on demand
+                log.warning(f"night watch study pre-compute failed for {sym}: {e}")
+
     def warm(self) -> None:
         try:
             for sym in SYMBOLS:
@@ -427,7 +435,7 @@ class SentinelService:
     def journal(self, limit: int = 60) -> dict[str, Any]:
         """Every live trade decision on OUR platform: verdict, structured reason, orders sent (Delta ids),
         fill price and mark-to-market P&L; blocked trades get paper P&L; overrides are tracked."""
-        decs = [r for r in self.store.recent_decisions(400) if not (r.get("inputs") or {}).get("replay_time")
+        decs = [r for r in self.store.journal_decisions(400) if not (r.get("inputs") or {}).get("replay_time")
                 and (r.get("source") or "") not in ("radar",)]
         latest: dict[str, dict[str, Any]] = {}
         for r in decs:                                     # newest first: keep the latest decision per alert

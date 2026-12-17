@@ -365,3 +365,16 @@ def test_night_watch_replay_and_study(shared):
     assert (r["with"], r["without"]) != (r2["with"], r2["without"])
     s = c.get("/api/v1/watch/study/BTCUSD").json()
     assert s["rows"] and s["total"]["nights"] > 0
+
+
+def test_journal_keeps_real_trades_after_many_previews(tmp_path):
+    """Regression: ticket previews (unsent web checks) must never push sent trades out of the journal."""
+    c, fake, _ = make_client(tmp_path)
+    d = c.post("/api/v1/check", json={"size": 1, "leverage": 2, "mode": "observe"}).json()
+    assert c.post("/api/v1/execute", json={"decision_id": d["decision_id"]}).status_code == 200
+    for _ in range(40):
+        c.post("/api/v1/check", json={"size": 1, "leverage": 2})
+    j = c.get("/api/v1/journal").json()
+    sent = [e for e in j["entries"] if e["status"] == "sent"]
+    assert len(sent) == 1 and sent[0]["legs"][0]["delta_order_id"] == fake.orders[0]["id"]
+    assert all(e["status"] != "not sent" or e["source"] != "web" for e in j["entries"])

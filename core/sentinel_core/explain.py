@@ -206,7 +206,7 @@ def structured(d: Decision) -> dict[str, Any]:
         can, why = True, ("You may send the original order after acknowledging the risks below. "
                           "Overrides are logged and tracked.")
     sentences = [x.strip() for x in d.receipt.replace("] ", "]. ").split(". ") if x.strip()]
-    head = sentences[0].rstrip(".").rstrip("]") + ("]" if sentences[0].startswith("[") else "") + "."
+    head = sentences[0].strip("[]").rstrip(".").rstrip("]").rstrip(".") + "."
     if len(head) < 24 and len(sentences) > 1:            # "Blocked." alone says nothing: add the reason
         head = head + " " + sentences[1].rstrip(".") + "."
     return {

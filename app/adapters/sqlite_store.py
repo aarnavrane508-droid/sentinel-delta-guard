@@ -201,6 +201,33 @@ class SQLiteStore:
         return {f"{r['account_id']}|{r['alert_id']}": {"time": r["created_at"], "reason": r["reason"],
                                                        "risks": json.loads(r["risks_json"] or "[]")} for r in rows}
 
+    def journal_decisions(self, limit: int = 200) -> list[dict[str, Any]]:
+        """Decisions that became trades (an order intent or an override) or came from a bot/webhook.
+        Unsent order-ticket previews are excluded, however many there are. Intents are matched by their
+        id, which is derived from (account, alert) - see sentinel_core.decide.intent_id_for."""
+        from sentinel_core.decide import intent_id_for
+        c = self._conn()
+        intents = {r[0] for r in c.execute("SELECT intent_id FROM order_intents")}
+        overridden = {r[0] for r in c.execute("SELECT decision_id FROM overrides")}
+        pick: list[str] = []
+        seen: set[str] = set()
+        for did, acct, alert, src in c.execute("SELECT decision_id, account_id, alert_id, source FROM decisions "
+                                               "ORDER BY created_at DESC"):
+            key = f"{acct}|{alert}"
+            if key in seen:
+                continue
+            iid = intent_id_for(acct, alert)
+            if src != "web" or iid in intents or iid + "r" in intents or did in overridden:
+                seen.add(key)
+                pick.append(did)
+                if len(pick) >= limit:
+                    break
+        if not pick:
+            return []
+        marks = ",".join("?" * len(pick))
+        rows = c.execute(f"SELECT * FROM decisions WHERE decision_id IN ({marks}) ORDER BY created_at DESC", pick).fetchall()  # noqa: S608
+        return [_row(r, ("decision_json", "inputs_json")) for r in rows]
+
     def recent_decisions(self, limit: int = 100) -> list[dict[str, Any]]:
         rows = self._conn().execute("SELECT * FROM decisions ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
         return [_row(r, ("decision_json", "inputs_json")) for r in rows]
