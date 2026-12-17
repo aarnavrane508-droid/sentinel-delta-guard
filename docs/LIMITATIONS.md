@@ -19,6 +19,8 @@
 - The UI is tested from 360 px wide upwards; 320 px still scrolls sideways slightly.
 - Hindi and Hinglish receipts are templates for the main cases; rarer reason combinations fall back to a generic sentence.
 
+- **The web API has no user login.** Anyone who can reach the server can run checks, send *testnet* orders, toggle the kill switch or change the webhook mode. This is deliberate for judging; for any wider exposure, put the UI and `/api/v1` behind an access gate (reverse-proxy basic auth or SSO) and leave only `/webhook/{token}` public. Orders are always capped by `MAX_ORDER_CONTRACTS`, and one alert can never produce two orders.
+
 ## Environment
 - Orders go to Delta's **testnet** (Demo account) by default. A Demo key only works on testnet, and Delta accepts trading keys only from **whitelisted Indian IPs**, so the host's IP must be on the key's whitelist.
 - Market data comes from production public endpoints and is subject to Delta's rate limits (20,000 weight per 5 minutes per IP).

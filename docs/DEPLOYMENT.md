@@ -15,6 +15,7 @@ Delta trading keys work only from **whitelisted Indian IP addresses**. The host 
    - `AUTO_EXECUTE=1` only if the demo should auto-send webhook orders
 4. `docker build -t sentinel . && docker run -d --name sentinel --restart unless-stopped --env-file .env -p 127.0.0.1:8000:8000 -v sentinel-data:/data sentinel`
 5. HTTPS: put Caddy (automatic Let's Encrypt) or nginx + certbot in front. Example Caddyfile: `sentinel.example.in { reverse_proxy 127.0.0.1:8000 }`. Open only ports 80/443 in the firewall, plus SSH restricted to your IP.
+5b. Access gate: the API has no login (see LIMITATIONS.md). For anything beyond a judged demo, add reverse-proxy auth for `/` and `/api/*` (e.g. Caddy `basicauth`) and leave `/webhook/*` and `/health` open.
 6. Point a DNS A record at the static IP.
 7. Migrations: `docker exec sentinel python scripts/migrate.py /data/sentinel.db` (they also run automatically at startup).
 8. Backups: nightly `sqlite3 /data/sentinel.db ".backup /backup/sentinel-$(date +%F).db"`, copied off the box; keep 14 days.
