@@ -133,7 +133,11 @@ async function loadTicker() {
     track.innerHTML = html + html.replace(/class="ticker-item"/g, 'class="ticker-item" aria-hidden="true"');
     track.dataset.built = "1";
     $$(".ticker-item", track).forEach((el) => { (tickerEls[el.dataset.s] = tickerEls[el.dataset.s] || []).push(el); });
-    requestAnimationFrame(() => track.style.setProperty("--tick-dur", Math.max(60, track.scrollWidth / 2 / 20) + "s"));
+    // Constant ~20 px/s whatever the content width. Measured whenever the ticker is visible and its width
+    // changes: on the landing page it is hidden (width 0), so measuring once at build time made it race.
+    const setSpeed = () => { const half = track.scrollWidth / 2; if (half > 0) track.style.setProperty("--tick-dur", (half / 20).toFixed(0) + "s"); };
+    new ResizeObserver(setSpeed).observe(track);
+    setSpeed();
     $(".ticker").setAttribute("aria-label", `Live prices of ${d.count} Delta India perpetuals, updated every 5 seconds`);
     renderMovers(d.tickers); state.tickersData = d.tickers;
     return;

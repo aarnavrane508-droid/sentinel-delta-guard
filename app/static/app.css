@@ -81,7 +81,7 @@ a:hover { text-decoration: underline; }
 /* ── live ticker (all Delta perpetuals) ─────────────────────────────────────── */
 .ticker { height: 34px; overflow: hidden; border-top: 1px solid var(--sep); border-bottom: 1px solid var(--sep);
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent); }
-.ticker-track { display: flex; width: max-content; height: 100%; align-items: center; animation: tick var(--tick-dur, 600s) linear infinite; will-change: transform; }
+.ticker-track { display: flex; width: max-content; height: 100%; align-items: center; animation: tick var(--tick-dur, 1200s) linear infinite; will-change: transform; }
 .ticker:hover .ticker-track { animation-play-state: paused; }
 .ticker-item { display: inline-flex; align-items: baseline; gap: 7px; padding: 0 18px; font-size: 12.5px; white-space: nowrap; border-right: 1px solid var(--sep); }
 .ticker-item b { font-weight: 600; color: var(--text); }
@@ -734,3 +734,6 @@ table.log th.r, table.log td.r { text-align: right; }
 .l-roll .l-sub.out { opacity: 0; transform: translateY(-70%) rotateX(80deg); }
 .l-roll:hover .l-sub.on { color: var(--text); }
 @media (prefers-reduced-motion: reduce) { .l-roll .l-sub, .l-roll .l-sub.out { transform: none; transition: opacity .3s; } }
+
+/* landing: the big wordmark is the logo, so the small one in the top bar is hidden */
+body.is-landing .gnav .logo { visibility: hidden; }
