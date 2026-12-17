@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0 (2026-12-17)
+- **Trade desk** (first section): Buy/Sell ticket (market/limit, SL/TP chips, live notional), live Sentinel preview, positions with Close / Protect, open orders with Cancel, recent Delta fills, Delta portal link; USP strip.
+- **Position-aware engine**: an opposite-side order closes first (reduce-only, always allowed, also under the kill switch); same-side exposure counts against the risk budget; stop-loss defines the risk distance; fat-finger limit and wrong-side bracket blocks (`POSITION_REDUCE`, `POSITION_STACKING`, `PRICE_FAT_FINGER`, `BRACKET_INVALID`).
+- **Delta trading**: limit/GTC orders, bracket SL/TP (tick-rounded), position brackets, cancel, close, open orders, history and fills. Verified live on testnet.
+- **Bot path**: "Fire as TradingView alert" runs the real webhook handler; the Trust Ladder control sets the webhook's stored stage.
+- Fix: a successful position bracket made `/execute` return a misleading 500; the generic 500 text no longer claims nothing was sent.
+
 ## 1.1.0 (2026-12-17)
 - Self-calibration: `edge_calibration()` compares walk-forward predicted edge with realised returns (bucketed, with SE and Spearman ± SE); shown in the Health Contract. The honest finding: weak on its own.
 - Strategy Bench (`GET /api/v1/bench`): all 8 strategy × coin contracts with grade, drift, today's regime edge and ACTIVE / HALF / PAUSED status with auto-resume rule.

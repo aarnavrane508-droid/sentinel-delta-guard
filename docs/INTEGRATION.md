@@ -41,6 +41,19 @@ Each estimate covers adapter wiring, load testing, and the Observe-mode rollout.
 - `contracts/golden/*.json`: nine input → expected-verdict vectors covering every path (allow, block on edge, drift alarm, duplicate, stale, observe, resize-only floor, risk/leverage resize, slippage resize). A Go or Java port is correct when it reproduces all nine (`core/tests/test_golden.py` shows how). CI regenerates them and fails if they drift (`scripts/gen_contracts.py --check`).
 - Reason codes (`sentinel_core/reasons.py`) are stable: we add new codes and never rename old ones.
 
+## Trading endpoints (reference implementation)
+| Endpoint | What it does | Delta call(s) |
+|---|---|---|
+| `POST /api/v1/check` | guarded decision for market/limit orders with optional `stop_loss` / `take_profit`; uses the live signed position | tickers, l2orderbook, products, positions/margined |
+| `POST /api/v1/execute` | sends the approved legs: reduce-only close leg, then guarded entry; bracket on the order, or on the position if one exists | `POST /v2/products/{id}/orders/leverage`, `POST /v2/orders`, `POST /v2/orders/bracket` |
+| `POST /api/v1/position/close` | flattens one instrument, reduce-only market | `POST /v2/orders` (`reduce_only: true`) |
+| `POST /api/v1/position/bracket` | SL/TP on an existing position | `POST /v2/orders/bracket` |
+| `GET /api/v1/orders/open`, `POST /api/v1/orders/cancel` | open orders, cancel one | `GET /v2/orders`, `DELETE /v2/orders` |
+| `GET /api/v1/trades` | order history + fills (same ids as the Delta portal) | `GET /v2/orders/history`, `GET /v2/fills` |
+| `POST /api/v1/webhook/simulate` | runs the exact TradingView webhook handler from the UI | as `/execute` |
+
+Verified live on testnet: positions use **negative sizes for shorts**; limit and bracket prices must sit on the product tick (testnet BTCUSD 0.5, ETHUSD 0.05), so Sentinel rounds them; Delta rejects a bracket on a new order while a position exists (`bracket_order_position_exists`), so Sentinel attaches it to the position instead; closing a position cancels its bracket orders.
+
 ## Data used (all already public on Delta)
 Candles `/v2/history/candles`, tickers `/v2/tickers/{s}` (mark_price, funding_rate, timestamp), L2 book `/v2/l2orderbook/{s}`, products `/v2/products/{s}` (contract_value, maintenance_margin), wallet `/v2/wallet/balances`, positions `/v2/positions/margined`, orders `/v2/orders`, leverage `/v2/products/{id}/orders/leverage`. Full field list: `docs/RESEARCH.md`.
 

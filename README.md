@@ -25,6 +25,8 @@ Sentinel sits between the alert and the order. For every alert it checks **live 
 | 6 | Funding cost at this size | `/v2/tickers` funding rate |
 | 7 | Duplicate / stale alert | the decision store (idempotency) |
 
+**Trade desk.** Buy/Sell market or limit orders with optional stop-loss/take-profit, quick size chips with live notional, and Sentinel's verdict previewed as you type; positions with Close and Protect, open orders with Cancel, and recent fills with Delta order ids. Every order is placed through **your Delta API key**, so it appears on the Delta portal with the same id. The engine is position-aware: an alert that flips you closes first (reduce-only, always allowed) and only the new exposure is guarded.
+
 **Hard invariants**, enforced at the lowest layer that can send an order and covered by tests: (a) never send more than requested; (b) hedges are always reduce-only; (c) a BLOCK is never sent; (d) one alert never creates two orders.
 
 **Algo Builder link: Strategy Health Contract.** Every strategy gets a nutrition label: a go-live grade A–F (Bonferroni-adjusted t-stat), a regime edge heat map with a "you are here" marker, and drift state. It could become a verified badge in the Marketplace.

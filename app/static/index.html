@@ -54,9 +54,19 @@
   <div id="miniChart" class="minichart" aria-label="Last 7 days, hourly candles" role="img"></div>
 </section>
 
+<nav class="usp" aria-label="What Sentinel adds to Delta's Trading Bot">
+  <a href="#trade"><b>Guarded trading</b><span>every order checked before it reaches Delta</span></a>
+  <a href="#s3"><b>7-check receipt</b><span>ALLOW · RESIZE · BLOCK, with numbers</span></a>
+  <a href="#s1"><b>Health Contract</b><span>grade, regime edge, drift for Algo Builder</span></a>
+  <a href="#s2"><b>Trust Ladder</b><span>observe → resize-only → full guard</span></a>
+  <a href="#s5"><b>Auto-hedge</b><span>VaR → one-click reduce-only hedge</span></a>
+  <a href="#s3"><b>Hindi / Hinglish</b><span>receipts traders actually read</span></a>
+</nav>
+
 <div class="layout">
   <nav class="stepper" aria-label="Journey">
     <ol>
+      <li><a href="#trade"><span class="n">₹</span><span>Trade desk</span></a></li>
       <li><a href="#s1"><span class="n">1</span><span>Health Contract</span></a></li>
       <li><a href="#s2"><span class="n">2</span><span>Alert</span></a></li>
       <li><a href="#s3"><span class="n">3</span><span>Decision receipt</span></a></li>
@@ -68,6 +78,59 @@
   </nav>
 
   <main id="main">
+    <!-- Trade desk ──────────────────────────────────────── -->
+    <section class="card trade" id="trade" aria-labelledby="htrade">
+      <header class="card-h">
+        <h2 id="htrade"><span class="n">₹</span>Trade desk <span class="sym-badge mono" id="tSym">BTCUSD</span></h2>
+        <span class="muted small" id="tAcct">connecting to your Delta account…</span>
+      </header>
+      <div class="desk">
+        <form class="ticket" id="ticket" novalidate aria-label="Order ticket">
+          <div class="bs" role="group" aria-label="Side">
+            <button type="button" class="buy on" data-tside="buy" aria-pressed="true">Buy / Long</button>
+            <button type="button" class="sell" data-tside="sell" aria-pressed="false">Sell / Short</button>
+          </div>
+          <div class="seg small otype" role="group" aria-label="Order type">
+            <button type="button" data-otype="market_order" class="on" aria-pressed="true">Market</button>
+            <button type="button" data-otype="limit_order" aria-pressed="false">Limit</button>
+          </div>
+          <label class="field hidden" id="tLimitWrap">Limit price <input id="tLimit" type="number" step="0.5" inputmode="decimal"></label>
+          <label class="field">Size <span class="hint" id="tNotional">contracts</span>
+            <input id="tSize" type="number" min="1" max="5000" value="1" inputmode="numeric"></label>
+          <div class="chips qty" role="group" aria-label="Quick size">
+            <button type="button" class="chip" data-q="1">1</button><button type="button" class="chip" data-q="5">5</button>
+            <button type="button" class="chip" data-q="10">10</button><button type="button" class="chip" data-q="25">25</button>
+          </div>
+          <label class="field">Leverage <span class="hint">×</span><input id="tLev" type="number" min="1" max="100" value="5" inputmode="numeric"></label>
+          <div class="brk">
+            <label class="field">Stop-loss <span class="hint">optional</span><input id="tSL" type="number" step="0.5" inputmode="decimal" placeholder="—"></label>
+            <label class="field">Take-profit <span class="hint">optional</span><input id="tTP" type="number" step="0.5" inputmode="decimal" placeholder="—"></label>
+          </div>
+          <div class="chips brk-chips" role="group" aria-label="Quick stop-loss and take-profit">
+            <button type="button" class="chip" data-sl="1">SL 1%</button><button type="button" class="chip" data-sl="2">SL 2%</button>
+            <button type="button" class="chip" data-tp="2">TP 2%</button><button type="button" class="chip" data-tp="4">TP 4%</button>
+            <button type="button" class="chip" data-clear="1">Clear</button>
+          </div>
+          <div class="preview" id="tPreview" aria-live="polite"><span class="muted small">Sentinel checks your order as you type.</span></div>
+          <button type="button" class="btn place buy" id="tPlace" disabled>Buy</button>
+          <p class="small muted" id="tOut" aria-live="polite"></p>
+        </form>
+        <div class="acct">
+          <div class="acct-h"><b>Positions</b><button type="button" class="btn small ghost" id="tRefresh">Refresh</button></div>
+          <div class="table-wrap"><table class="log" id="posTable"><thead><tr><th scope="col">Instrument</th><th scope="col">Size</th><th scope="col">Entry</th><th scope="col">Liq.</th><th scope="col"></th></tr></thead><tbody><tr><td colspan="5" class="muted small">—</td></tr></tbody></table></div>
+          <div class="protect-form hidden" id="protForm">
+            <b class="small" id="protTitle">Protect position</b>
+            <div class="brk"><label class="field">Stop-loss<input id="pfSL" type="number" step="0.5"></label><label class="field">Take-profit<input id="pfTP" type="number" step="0.5"></label></div>
+            <div class="actions"><button type="button" class="btn small primary" id="pfSave">Set SL / TP on Delta</button><button type="button" class="btn small ghost" id="pfCancel">Cancel</button></div>
+          </div>
+          <div class="acct-h"><b>Open orders</b></div>
+          <div class="table-wrap"><table class="log" id="ordTable"><thead><tr><th scope="col">Order</th><th scope="col">Side · size</th><th scope="col">Type · price</th><th scope="col"></th></tr></thead><tbody><tr><td colspan="4" class="muted small">—</td></tr></tbody></table></div>
+          <div class="acct-h"><b>Recent fills on Delta</b><a class="small" id="portalLink" href="https://demo.delta.exchange" target="_blank" rel="noopener noreferrer">Open Delta portal ↗</a></div>
+          <div class="table-wrap"><table class="log" id="fillTable"><thead><tr><th scope="col">Delta order id</th><th scope="col">Side · size</th><th scope="col">Price</th><th scope="col">Role</th></tr></thead><tbody><tr><td colspan="4" class="muted small">—</td></tr></tbody></table></div>
+        </div>
+      </div>
+    </section>
+
     <!-- 1 ─────────────────────────────────────────────── -->
     <section class="card" id="s1" aria-labelledby="h1">
       <header class="card-h">
@@ -86,7 +149,7 @@
 
     <!-- 2 ─────────────────────────────────────────────── -->
     <section class="card" id="s2" aria-labelledby="h2">
-      <header class="card-h"><h2 id="h2"><span class="n">2</span>An alert arrives</h2>
+      <header class="card-h"><h2 id="h2"><span class="n">2</span>Bot alert (TradingView → Trading Bot)</h2>
         <span class="muted small">Same fields a TradingView webhook sends. Change anything; the decision re-runs.</span></header>
       <form id="alertForm" class="alert-form" novalidate>
         <div class="field wide">
@@ -125,9 +188,11 @@
           </div>
         </div>
         <div class="actions">
-          <button type="button" class="btn primary" id="checkBtn">Simulate TradingView alert</button>
+          <button type="button" class="btn primary" id="checkBtn">Check this alert</button>
+          <button type="button" class="btn" id="fireBtn" title="Runs the real webhook handler; sends to testnet only if the decision allows it">Fire as TradingView alert → Delta</button>
           <button type="button" class="btn" id="chaosBtn" title="Fires a random risky alert generated on the server">Chaos alert</button>
         </div>
+        <div id="fireOut" aria-live="polite"></div>
       </div>
 
       <details class="webhook">

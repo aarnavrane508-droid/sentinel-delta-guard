@@ -618,6 +618,180 @@ async function loadLog() {
   } catch (e) { /* keep last */ }
 }
 
+
+/* ── trade desk ─────────────────────────────────────── */
+state.t = { side: "buy", otype: "market_order", decision: null, at: 0, equitySet: false };
+const num = (id) => { const v = parseFloat($(id).value); return Number.isFinite(v) && v > 0 ? v : null; };
+function markPx() { return state.market && state.market.symbol === state.symbol ? state.market.mark_price : null; }
+function refPx() { return state.t.otype === "limit_order" ? (num("#tLimit") || markPx()) : markPx(); }
+
+function ticketBody() {
+  return {
+    symbol: state.symbol, strategy: state.strategy, side: state.t.side,
+    size: Math.max(1, Math.round(num("#tSize") || 1)), leverage: Math.max(1, Math.min(100, Math.round(num("#tLev") || 1))),
+    equity_usd: num("#equity") || 1000, risk_pct: num("#risk") || 1, max_slippage_bps: num("#slip") || 10,
+    mode: state.mode, order_type: state.t.otype,
+    limit_price: state.t.otype === "limit_order" ? num("#tLimit") : null,
+    stop_loss: num("#tSL"), take_profit: num("#tTP"),
+  };
+}
+
+function updateNotional() {
+  const px = markPx(), cv = state.market ? state.market.contract_value : null, n = Math.round(num("#tSize") || 0);
+  $("#tNotional").textContent = px && cv && n ? `≈ ${usd(n * cv * px)} · ${fmt(n * cv, n * cv < 1 ? 3 : 2)} ${state.symbol.replace("USD", "")}` : "contracts";
+}
+
+let tSeq = 0;
+const previewTicket = debounce(async () => {
+  const seq = ++tSeq, box = $("#tPreview"), btn = $("#tPlace");
+  const b = ticketBody();
+  btn.disabled = true;
+  box.innerHTML = `<span class="muted small">Sentinel is checking…</span>`;
+  try {
+    const d = await api("/api/v1/check", b);
+    if (seq !== tSeq) return;
+    state.t.decision = d; state.t.at = Date.now();
+    state.decision = d; renderDecision(d); renderOrderPanel(d);
+    const reasons = d.checks.filter((c) => c.status === "warn" || c.status === "fail").slice(0, 3)
+      .map((c) => `<li><b>${esc(c.name)}:</b> ${esc(c.effect || c.summary)}</li>`).join("");
+    const send = d.action === "BLOCK" ? "will send nothing to Delta"
+      : `will send <b>${d.approved.size}</b> @ ${d.approved.leverage}×` + (d.reduce_size ? ` (${d.reduce_size} closes your position, reduce-only)` : "");
+    box.innerHTML = `<div class="pv-top"><span class="tag ${esc(d.action)}">${GLYPH[d.action]} ${esc(d.action)}</span>
+      <span>Sentinel ${send}</span></div>${reasons ? `<ul>${reasons}</ul>` : ""}
+      <a href="#s3">Full receipt and seven checks ↓</a>`;
+    const verb = b.side === "buy" ? "Buy" : "Sell", type = b.order_type === "limit_order" ? `Limit ${fmt(b.limit_price, 2)}` : "Market";
+    btn.className = "btn place " + b.side;
+    if (d.action === "BLOCK") { btn.textContent = "Blocked by Sentinel"; btn.disabled = true; }
+    else {
+      btn.textContent = `${verb} ${d.approved.size} ${b.symbol} · ${type}` + (d.approved.size < b.size ? ` (asked ${b.size})` : "");
+      btn.disabled = !(state.status && state.status.api_key_configured);
+      if (btn.disabled) btn.textContent += " (no API key)";
+    }
+  } catch (e) { if (seq === tSeq) box.innerHTML = errBox(e, "Check failed"); }
+}, 350);
+
+async function placeTicket() {
+  const btn = $("#tPlace"), out = $("#tOut");
+  if (!state.t.decision || Date.now() - state.t.at > 60000) { previewTicket(); out.textContent = "Re-checking on fresh data, press again."; return; }
+  btn.disabled = true; out.textContent = "Sending to Delta…";
+  try {
+    const r = await api("/api/v1/execute", { decision_id: state.t.decision.decision_id });
+    if (r.idempotent) out.textContent = r.message;
+    else {
+      const parts = r.legs.map((l) => l.kind === "position_bracket"
+        ? `SL/TP on position: ${l.status === "placed" ? "placed" : esc(l.error)}`
+        : `${esc(l.kind)} #${esc((l.order || {}).id)} ${esc((l.order || {}).side)} ${esc((l.order || {}).size)} → ${esc((l.order || {}).state)}`);
+      out.innerHTML = `<span class="ok-box" style="display:block">Delta accepted: ${parts.join(" · ")}. <a href="${esc((state.trades || {}).portal || "https://demo.delta.exchange")}" target="_blank" rel="noopener noreferrer">See it on Delta ↗</a></span>`;
+    }
+    state.t.decision = null;
+    setTimeout(loadDesk, 1500); loadLog();
+  } catch (e) { out.innerHTML = errBox(e, "Delta did not accept the order") + (FIX[e.code] ? `<p class="small"><b>What to do:</b> ${esc(FIX[e.code])}</p>` : ""); }
+  setTimeout(previewTicket, 1600);
+}
+
+async function loadDesk() {
+  try {
+    const [acct, orders, trades] = await Promise.all([api("/api/v1/account"), api("/api/v1/orders/open"), api("/api/v1/trades")]);
+    state.trades = trades;
+    if (!acct.api_key_configured) { $("#tAcct").textContent = "No Delta API key on the server: orders are disabled (checks still work)."; }
+    else if (acct.error) { $("#tAcct").textContent = acct.error; }
+    else {
+      $("#tAcct").innerHTML = `Delta <b>${esc(acct.env)}</b> wallet: <b class="mono">${usd(acct.equity_usd, 2)}</b> · orders are real ${esc(acct.env)} orders`;
+      if (!state.t.equitySet && acct.equity_usd) { $("#equity").value = Math.round(acct.equity_usd * 100) / 100; state.t.equitySet = true; previewTicket(); }
+    }
+    if (trades.portal) $("#portalLink").href = trades.portal;
+    const pos = acct.positions || [];
+    $("#posTable tbody").innerHTML = pos.length ? pos.map((p) => `<tr><td class="mono">${esc(p.symbol)}</td>
+      <td class="mono ${p.size > 0 ? "long" : "short"}">${p.size > 0 ? "+" : ""}${p.size} ${p.size > 0 ? "long" : "short"}</td>
+      <td class="mono">${p.entry_price ? fmt(p.entry_price, 2) : "—"}</td><td class="mono">${p.liquidation_price ? fmt(p.liquidation_price, 1) : "—"}</td>
+      <td><div class="row-actions"><button type="button" class="btn small" data-protect="${esc(p.symbol)}" data-size="${p.size}">Protect</button>
+      <button type="button" class="btn small danger" data-close="${esc(p.symbol)}" data-size="${p.size}">Close</button></div></td></tr>`).join("")
+      : `<tr><td colspan="5" class="muted small">No open positions.</td></tr>`;
+    $("#ordTable tbody").innerHTML = orders.length ? orders.map((o) => `<tr><td class="mono">#${esc(o.id)}<div class="small muted">${esc(o.product_symbol)}</div></td>
+      <td class="mono ${o.side === "buy" ? "long" : "short"}">${esc(o.side)} ${esc(o.size)}${o.reduce_only ? " · reduce" : ""}</td>
+      <td class="mono small">${esc(o.stop_order_type ? o.stop_order_type.replace("_order", "").replace("_", "-") + " " + (o.stop_price || "") : (o.order_type || "").replace("_order", "") + " " + (o.limit_price || ""))}${o.bracket_stop_loss_price ? `<div class="muted">SL ${esc(o.bracket_stop_loss_price)} · TP ${esc(o.bracket_take_profit_price || "—")}</div>` : ""}</td>
+      <td><button type="button" class="btn small" data-cancel="${esc(o.id)}" data-sym="${esc(o.product_symbol)}">Cancel</button></td></tr>`).join("")
+      : `<tr><td colspan="4" class="muted small">No open orders.</td></tr>`;
+    const fills = (trades.fills || []).slice(0, 8);
+    $("#fillTable tbody").innerHTML = fills.length ? fills.map((f) => `<tr><td class="mono">#${esc(f.order_id)}<div class="small muted">${esc(f.product_symbol)}</div></td>
+      <td class="mono ${f.side === "buy" ? "long" : "short"}">${esc(f.side)} ${esc(f.size)}</td><td class="mono">${esc(f.price)}</td><td class="small">${esc(f.role)}</td></tr>`).join("")
+      : `<tr><td colspan="4" class="muted small">No fills yet.</td></tr>`;
+  } catch (e) { $("#tAcct").textContent = e.message; }
+}
+
+function initDesk() {
+  $(".bs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-tside]"); if (!b) return;
+    state.t.side = b.dataset.tside;
+    $$(".bs button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+    $("#tSL").value = ""; $("#tTP").value = ""; previewTicket();
+  });
+  bindSeg($(".otype"), "otype", (v) => {
+    state.t.otype = v;
+    $("#tLimitWrap").classList.toggle("hidden", v !== "limit_order");
+    if (v === "limit_order" && !$("#tLimit").value && markPx()) $("#tLimit").value = Math.round(markPx() * 2) / 2;
+    previewTicket();
+  });
+  $$(".qty .chip").forEach((c) => c.addEventListener("click", () => { $("#tSize").value = c.dataset.q; updateNotional(); previewTicket(); }));
+  $$(".brk-chips .chip").forEach((c) => c.addEventListener("click", () => {
+    const px = refPx(); if (!px) return;
+    const dir = state.t.side === "buy" ? 1 : -1, round = (v) => Math.round(v * 2) / 2;
+    if (c.dataset.clear) { $("#tSL").value = ""; $("#tTP").value = ""; }
+    if (c.dataset.sl) $("#tSL").value = round(px * (1 - dir * c.dataset.sl / 100));
+    if (c.dataset.tp) $("#tTP").value = round(px * (1 + dir * c.dataset.tp / 100));
+    previewTicket();
+  }));
+  $$("#ticket input").forEach((i) => i.addEventListener("input", () => { updateNotional(); previewTicket(); }));
+  $("#tPlace").addEventListener("click", placeTicket);
+  $("#tRefresh").addEventListener("click", loadDesk);
+  $("#trade").addEventListener("click", async (e) => {
+    const close = e.target.closest("[data-close]"), cancel = e.target.closest("[data-cancel]"), prot = e.target.closest("[data-protect]");
+    if (close) {
+      const n = Math.abs(parseInt(close.dataset.size, 10));
+      if (!window.confirm(`Close ${n} ${close.dataset.close} at market? This sends a reduce-only order to Delta.`)) return;
+      close.disabled = true;
+      try { const r = await api("/api/v1/position/close", { symbol: close.dataset.close }); $("#tOut").textContent = `Closed ${Math.abs(r.closed)} ${close.dataset.close} (reduce-only).`; }
+      catch (er) { $("#tOut").innerHTML = errBox(er, "Close failed"); }
+      setTimeout(loadDesk, 1500); loadLog();
+    }
+    if (cancel) {
+      cancel.disabled = true;
+      try { await api("/api/v1/orders/cancel", { symbol: cancel.dataset.sym, order_id: parseInt(cancel.dataset.cancel, 10) }); $("#tOut").textContent = `Cancelled order #${cancel.dataset.cancel}.`; }
+      catch (er) { $("#tOut").innerHTML = errBox(er, "Cancel failed"); }
+      setTimeout(loadDesk, 800);
+    }
+    if (prot) {
+      state.t.protSym = prot.dataset.protect; const size = parseInt(prot.dataset.size, 10);
+      const m = state.market && state.market.symbol === state.t.protSym ? state.market.mark_price : null;
+      $("#protTitle").textContent = `Protect ${size > 0 ? "long" : "short"} ${Math.abs(size)} ${state.t.protSym} (Delta bracket on the whole position)`;
+      if (m) { const dir = size > 0 ? 1 : -1; $("#pfSL").value = Math.round(m * (1 - dir * 0.02) * 2) / 2; $("#pfTP").value = Math.round(m * (1 + dir * 0.04) * 2) / 2; }
+      $("#protForm").classList.remove("hidden");
+    }
+  });
+  $("#pfCancel").addEventListener("click", () => $("#protForm").classList.add("hidden"));
+  $("#pfSave").addEventListener("click", async () => {
+    try {
+      const r = await api("/api/v1/position/bracket", { symbol: state.t.protSym, stop_loss: num("#pfSL"), take_profit: num("#pfTP") });
+      $("#tOut").textContent = `Protection set on Delta: SL ${r.stop_loss || "—"} · TP ${r.take_profit || "—"}.`;
+      $("#protForm").classList.add("hidden");
+    } catch (er) { $("#tOut").innerHTML = errBox(er, "Could not set protection"); }
+    setTimeout(loadDesk, 1000);
+  });
+}
+
+async function fireAlert() {
+  const b = alertBody(), out = $("#fireOut");
+  out.innerHTML = `<span class="muted small">Sending through the webhook handler…</span>`;
+  try {
+    const r = await api("/api/v1/webhook/simulate", { symbol: b.symbol + ".P", side: b.side, qty: b.size, strategy: b.strategy,
+      leverage: Math.min(b.leverage, 200), equity_usd: b.equity_usd, risk_pct: b.risk_pct, mode: b.mode, execute: true });
+    const ex = r.execution ? r.execution.legs.map((l) => l.order ? `#${esc(l.order.id)} ${esc(l.order.side)} ${esc(l.order.size)} ${esc(l.order.state)}` : esc(l.kind)).join(" · ")
+      : r.execution_error ? `not sent: ${esc(r.execution_error.message)}` : (r.action === "BLOCK" ? "blocked, nothing sent" : "not sent");
+    out.innerHTML = `<div class="${r.action === "BLOCK" ? "err-box" : "ok-box"}"><b>${esc(r.action)}</b> (mode ${esc(r.mode)}) · approved ${esc(r.approved.size)} @ ${esc(r.approved.leverage)}× · Delta: ${ex}<div class="small">${esc(r.receipt)}</div></div>`;
+    setTimeout(loadDesk, 1500); loadLog();
+  } catch (e) { out.innerHTML = errBox(e, "Alert failed"); }
+}
+
 /* ── misc ───────────────────────────────────────────── */
 function renderTemplate() {
   const tpl = { symbol: "{{ticker}}", side: "{{strategy.order.action}}", qty: "{{strategy.order.contracts}}", trigger_time: "{{timenow}}",
@@ -647,7 +821,12 @@ function init() {
   const autoCheck = debounce(() => runCheck(alertBody()), 400);
 
   bindSeg($("#sideSeg"), "side", (v) => { state.side = v; autoCheck(); });
-  bindSeg($("#modeSeg"), "mode", (v) => { state.mode = v; autoCheck(); });
+  bindSeg($("#modeSeg"), "mode", (v) => {
+    state.mode = v; autoCheck(); previewTicket();
+    api("/api/v1/controls", { webhook_mode: v }).catch(() => {});   // the Trust Ladder is the webhook's stored stage
+  });
+  initDesk();
+  $("#fireBtn").addEventListener("click", fireAlert);
   $$("#alertForm input").forEach((i) => i.addEventListener("input", () => { renderTemplate(); autoCheck(); }));
   $("#volSlider").addEventListener("input", (e) => { state.vol = parseFloat(e.target.value); $("#volOut").textContent = state.vol.toFixed(1) + "×"; autoCheck(); });
   $("#scenarioChips").addEventListener("click", (e) => {
@@ -663,7 +842,8 @@ function init() {
     const b = e.target.closest("button[data-sym]"); if (!b) return;
     state.symbol = b.dataset.sym; state.scenario = "live";
     $$("#symTabs button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); });
-    loadMarket(); loadContract(); if (!$("#pane-replay").hidden) loadReplay(); if (state.decision) autoCheck();
+    $("#tSym").textContent = state.symbol; $("#tLimit").value = ""; $("#tSL").value = ""; $("#tTP").value = "";
+    loadMarket().then(() => { updateNotional(); previewTicket(); }); loadContract(); if (!$("#pane-replay").hidden) loadReplay();
   });
   $(".top-actions .seg").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-lang]"); if (!b) return;
@@ -699,9 +879,14 @@ function init() {
   (async () => {
     await loadStatus();
     await loadMarket(); loadContract(); loadLog(); loadValue(); loadBench();
-    runCheck(alertBody());
+    updateNotional(); loadDesk(); previewTicket();
+    if (state.status && state.status.controls) {
+      const m = state.status.controls.webhook_mode;
+      state.mode = m; $$("#modeSeg button").forEach((x) => { const on = x.dataset.mode === m; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+    }
   })();
   setInterval(loadMarket, 15000);
+  setInterval(loadDesk, 12000);
   setInterval(loadStatus, 30000);
 }
 document.addEventListener("DOMContentLoaded", init);

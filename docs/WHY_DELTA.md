@@ -4,6 +4,20 @@
 
 **What Sentinel adds.** A pre-trade decision on every alert: **ALLOW, RESIZE or BLOCK** (plus **HEDGE** for open positions), with a receipt in English, Hindi or Hinglish and stable reason codes. Each Algo Builder strategy gets a **Health Contract** (grade, regime edge map, drift state) that can become a verified Marketplace badge.
 
+**Trading Bot and Algo Builder problems it fixes** (each verified live on Delta testnet, 17 Dec 2026):
+
+| Problem today | What Sentinel does |
+|---|---|
+| Every alert is executed blindly | Seven pre-trade checks on live Delta data → ALLOW / RESIZE / BLOCK with a receipt |
+| TradingView re-sends alerts → double orders | One alert id → one order intent, claimed before sending; repeats are hard-blocked |
+| Strategy flips long→short by sending a big opposite order | Opposite-side orders close first (reduce-only, always allowed), and only the new exposure is checked (orders 2182418544 + 2182418547) |
+| Repeated same-side alerts stack risk silently | Existing position counts against the risk budget (`POSITION_STACKING`) |
+| No protection after entry | Stop-loss / take-profit attached to the order, or to an existing position via Delta's position bracket (verified); VaR-based reduce-only hedge |
+| Fat-finger limit prices, wrong-side stops | Limit > 10% from mark and wrong-side brackets are blocked before Delta sees them |
+| Backtests look good, live results drift | Health Contract grade + CUSUM drift → automatic half-size / paper-only, auto-resume |
+| One bad day can liquidate a high-leverage bot | Leverage capped so liquidation sits ≥ 3 daily σ away; kill switch still allows closing |
+| Overfitted Marketplace strategies | Multiple-testing-adjusted grade and a public self-calibration chart |
+
 **Why Delta can ship it.**
 - **Small and portable.** A framework-free Python core (numpy/pandas only), pure functions, about 0.5 ms per decision, with ports for Delta's own services. It also ships an OpenAPI spec, JSON Schemas and golden vectors for a port to another language.
 - **Only public data.** It uses tickers, L2 book, candles, products, positions and wallet. There is no new infrastructure: no queue, no cache server, no mandatory database.
