@@ -437,8 +437,25 @@ function renderMosaic(tickers) {
     if (prev !== undefined && prev !== t.price && !reduceMotion) { el.classList.remove("pulse-up", "pulse-down"); void el.offsetWidth; el.classList.add(t.price > prev ? "pulse-up" : "pulse-down"); }
   });
 }
+/* rolling taglines under the logo: each line rolls out upward like a die face and the next rolls in */
+let rollTimer = 0;
+function startRoll() {
+  const box = $("#lRoll"); if (!box || rollTimer) return;
+  const lines = $$(".l-sub", box);
+  let i = 0;
+  const next = () => {
+    if (!document.body.classList.contains("is-landing") || box.matches(":hover")) return;
+    const cur = lines[i], nxt = lines[(i + 1) % lines.length];
+    cur.className = "l-sub out"; cur.setAttribute("aria-hidden", "true");
+    nxt.className = "l-sub on"; nxt.removeAttribute("aria-hidden");
+    setTimeout(() => { if (cur.className === "l-sub out") cur.className = "l-sub"; }, 700);
+    i = (i + 1) % lines.length;
+  };
+  rollTimer = setInterval(next, reduceMotion ? 6000 : 4200);
+}
 let landingLoaded = 0;
 async function loadLanding() {
+  startRoll();
   if (state.tickersData) renderMosaic(state.tickersData);
   if (Date.now() - landingLoaded < 15000) return;
   landingLoaded = Date.now();
