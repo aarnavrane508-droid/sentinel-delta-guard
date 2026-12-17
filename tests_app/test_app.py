@@ -204,3 +204,11 @@ def test_swap_adapters_same_decision(tmp_path):
     d2 = decide(alert, mem_m.snapshot("BTCUSD", now, 1.0, ts), mem_h.track_record("BTCUSD", "ema_21_55", as_of),
                 acct, svc.cfg, GuardMode.FULL)
     assert (d1.action, d1.approved.size, d1.reason_codes) == (d2.action, d2.approved.size, d2.reason_codes)
+
+
+def test_bench_and_calibration(shared):
+    c, _, _ = shared
+    b = c.get("/api/v1/bench").json()
+    assert len(b["rows"]) == 8 and {r["status"] for r in b["rows"]} <= {"ACTIVE", "HALF", "PAUSED"}
+    k = c.post("/api/v1/contract", json={}).json()
+    assert "spearman" in k["calibration"] and k["calibration"]["n"] > 0

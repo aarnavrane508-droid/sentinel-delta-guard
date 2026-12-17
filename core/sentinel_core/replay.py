@@ -17,13 +17,20 @@ from .types import TradeRecord
 
 def guard_multipliers(trades: list[TradeRecord], contract_mean: float, contract_std: float,
                       cfg: SentinelConfig = DEFAULT_CONFIG) -> list[float | None]:
-    """Size multiplier Sentinel would have applied to each trade (None = warm-up, traded at full size).
+    """Size multiplier Sentinel would have applied to each trade (None = warm-up, traded at full size)."""
+    return [m for m, _ in walk_forward(trades, contract_mean, contract_std, cfg)]
+
+
+def walk_forward(trades: list[TradeRecord], contract_mean: float, contract_std: float,
+                 cfg: SentinelConfig = DEFAULT_CONFIG) -> list[tuple[float | None, float | None]]:
+    """(size multiplier, predicted shrunk edge) Sentinel would have produced at each trade's signal
+    time, using only trades closed before it. None = warm-up.
 
     O(n log n): trades are processed in signal order while closed trades are folded in by exit
     time, maintaining running per-cell sums and the CUSUM state."""
     by_exit = sorted(range(len(trades)), key=lambda i: trades[i].exit_time)
     order = sorted(range(len(trades)), key=lambda i: trades[i].signal_time)
-    out: list[float | None] = [None] * len(trades)
+    out: list[tuple[float | None, float | None]] = [(None, None)] * len(trades)
     n = s = ss = 0.0
     cell_n = [0] * 9
     cell_s = [0.0] * 9
@@ -45,7 +52,7 @@ def guard_multipliers(trades: list[TradeRecord], contract_mean: float, contract_
                 cell_n[c.cell] += 1; cell_s[c.cell] += c.ret
             j += 1
         if n < cfg.min_history_trades or not t.ok:
-            out[i] = None
+            out[i] = (None, None)
             continue
         mu = s / n
         sd = math.sqrt(max(ss / n - mu * mu, 0.0) * n / (n - 1)) if n > 1 else 0.0
@@ -55,8 +62,63 @@ def guard_multipliers(trades: list[TradeRecord], contract_mean: float, contract_
         se = sd / math.sqrt(cn + cfg.eb_prior_strength) if sd > 0 else 0.0
         verdict = stats.edge_verdict(edge, se)
         m = {"allow": 1.0, "resize": cfg.edge_resize_multiplier, "block": 0.0}[verdict]
-        out[i] = m * mode
+        out[i] = (m * mode, edge)
     return out
+
+
+def edge_calibration(trades: list[TradeRecord], contract_mean: float, contract_std: float,
+                     cfg: SentinelConfig = DEFAULT_CONFIG, bins: int = 5) -> dict[str, Any]:
+    """Self-calibration: does the edge Sentinel predicted (walk-forward, before each trade) line up
+    with the return the trade then realised? Trades are bucketed into quantiles of predicted edge;
+    each bucket reports mean predicted vs mean realised return, with its sample size and SE.
+
+    Also reports the rank correlation between predicted and realised (Spearman), and the hit rate
+    of the ALLOW-vs-BLOCK split. Reported honestly whatever the result."""
+    pairs = [(e, t.ret) for (m, e), t in zip(walk_forward(trades, contract_mean, contract_std, cfg), trades)
+             if e is not None]
+    if len(pairs) < bins * 5:
+        return {"n": len(pairs), "buckets": [], "note": "not enough walk-forward trades"}
+    pairs.sort(key=lambda x: x[0])
+    size = len(pairs) / bins
+    buckets = []
+    for b in range(bins):
+        chunk = pairs[int(b * size): int((b + 1) * size)]
+        pred = [p for p, _ in chunk]
+        real = [r for _, r in chunk]
+        sd = stats.stdev(real)
+        buckets.append({"predicted_bps": round(stats.mean(pred) * 1e4, 1), "realised_bps": round(stats.mean(real) * 1e4, 1),
+                        "se_bps": round(sd / math.sqrt(len(real)) * 1e4, 1) if len(real) > 1 else None,
+                        "n": len(chunk), "win_rate": round(sum(1 for r in real if r > 0) / len(real), 3)})
+    rho = _spearman([p for p, _ in pairs], [r for _, r in pairs])
+    pos = [r for p, r in pairs if p > 0]
+    neg = [r for p, r in pairs if p <= 0]
+    return {"n": len(pairs), "buckets": buckets, "spearman": round(rho, 3),
+            "spearman_se": round(1 / math.sqrt(len(pairs) - 1), 3),
+            "positive_edge": {"n": len(pos), "mean_bps": round(stats.mean(pos) * 1e4, 1) if pos else None},
+            "non_positive_edge": {"n": len(neg), "mean_bps": round(stats.mean(neg) * 1e4, 1) if neg else None},
+            "label": "walk-forward on Delta history: predicted before each trade, realised after it"}
+
+
+def _ranks(xs: list[float]) -> list[float]:
+    order = sorted(range(len(xs)), key=lambda i: xs[i])
+    r = [0.0] * len(xs)
+    i = 0
+    while i < len(order):
+        j = i
+        while j + 1 < len(order) and xs[order[j + 1]] == xs[order[i]]:
+            j += 1
+        for k in range(i, j + 1):
+            r[order[k]] = (i + j) / 2 + 1
+        i = j + 1
+    return r
+
+
+def _spearman(a: list[float], b: list[float]) -> float:
+    ra, rb = _ranks(a), _ranks(b)
+    ma, mb = stats.mean(ra), stats.mean(rb)
+    num = math.fsum((x - ma) * (y - mb) for x, y in zip(ra, rb))
+    den = math.sqrt(math.fsum((x - ma) ** 2 for x in ra) * math.fsum((y - mb) ** 2 for y in rb))
+    return num / den if den else 0.0
 
 
 def replay(trades: list[TradeRecord], contract_mean: float, contract_std: float,

@@ -37,6 +37,10 @@ def build_router(svc: SentinelService) -> tuple[APIRouter, APIRouter]:
     def contract(body: ContractIn) -> dict[str, Any]:
         return svc.contract(body.symbol, body.strategy)
 
+    @v1.get("/bench")
+    def bench() -> dict[str, Any]:
+        return svc.bench()
+
     @v1.post("/check")
     def check(body: CheckIn) -> dict[str, Any]:
         return svc.check(**body.model_dump())

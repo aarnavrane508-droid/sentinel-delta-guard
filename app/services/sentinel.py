@@ -20,7 +20,8 @@ from sentinel_core.config import SentinelConfig
 from sentinel_core.explain import protection_receipt
 from sentinel_core.market import find_scenarios
 from sentinel_core.radar import risk_radar
-from sentinel_core.replay import guard_multipliers
+from sentinel_core.replay import edge_calibration, guard_multipliers
+from sentinel_core.stats import cell_expectancy, edge_verdict
 from sentinel_core.types import CheckResult, Decision, OrderLeg, RegimeState
 
 from ..adapters.delta_adapters import CandleStore, ContractRegistry, DeltaAccounts, DeltaMarketData, DeltaOrderGateway
@@ -161,7 +162,38 @@ class SentinelService:
         c["current_regime"] = reg_now
         c["current_signal"] = b.track_record_as_of(now).current_signal
         c["candle_source"] = self.candles.source.get(symbol)
+        c["calibration"] = edge_calibration(b.trades, b.contract.contract_mean, b.contract.contract_std, self.cfg)
         return c
+
+    def bench(self) -> dict[str, Any]:
+        """Strategy Bench: every strategy x coin with grade, drift ladder and today's regime verdict.
+        A strategy is auto-paused when drift reaches paper-only or its regime edge says block, and
+        resumes automatically when CUSUM recovers or the regime changes (no manual step)."""
+        rows = []
+        now = time.time()
+        for sym in SYMBOLS:
+            reg = self.market.snapshot(sym, now, 1.0, self.registry.any_bundle(sym).candles.index[-1].isoformat()).regime
+            for st in STRATEGIES:
+                b = self.registry.bundle(sym, st)
+                tr = b.track_record_as_of(b.candles.index[-1].timestamp())
+                known = [t for t in tr.trades if t.ok]
+                est = cell_expectancy([t.ret for t in known], [t.cell for t in known], reg.cell, self.cfg.eb_prior_strength)
+                verdict = edge_verdict(est.shrunk_mean, est.std_error) if len(known) >= self.cfg.min_history_trades else "resize"
+                drift_mode = b.contract.drift["mode"]
+                if drift_mode == 0.0 or verdict == "block":
+                    status, why = "PAUSED", ("drift alarm: paper-only until live results recover" if drift_mode == 0.0
+                                             else f"negative edge in {reg.label}; resumes when the regime changes")
+                elif drift_mode == 0.5 or verdict == "resize":
+                    status, why = "HALF", ("drifting below backtest" if drift_mode == 0.5 else f"weak edge in {reg.label}")
+                else:
+                    status, why = "ACTIVE", f"positive edge in {reg.label}"
+                rows.append({"symbol": sym, "strategy": st, "strategy_name": b.contract.strategy_name,
+                             "grade": b.contract.grade, "drift": b.contract.drift["status"], "drift_level": b.contract.drift["level"],
+                             "regime": reg.label, "edge_bps": round(est.shrunk_mean * 1e4, 1),
+                             "se_bps": round(est.std_error * 1e4, 1), "n_cell": est.n_cell, "status": status, "why": why,
+                             "signal": tr.current_signal})
+        return {"rows": rows, "rule": "Auto-pause on drift alarm or negative regime edge; auto-resume when CUSUM returns "
+                                      "to zero or the regime moves to a cell with positive edge.", "as_of": now}
 
     def scenarios(self, symbol: str, strategy: str) -> dict[str, Any]:
         self._sym(symbol, strategy)

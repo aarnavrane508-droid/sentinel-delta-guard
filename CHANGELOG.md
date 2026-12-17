@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 (2026-12-17)
+- Self-calibration: `edge_calibration()` compares walk-forward predicted edge with realised returns (bucketed, with SE and Spearman ± SE); shown in the Health Contract. The honest finding: weak on its own.
+- Strategy Bench (`GET /api/v1/bench`): all 8 strategy × coin contracts with grade, drift, today's regime edge and ACTIVE / HALF / PAUSED status with auto-resume rule.
+- Live order-book depth chart (log scale) marking requested and approved size, with the order's share of visible depth.
+- Live smoke tests against Delta's public API (`pytest -m live`), opt-in.
+- UI: effect tags wrap; calibration spans the full contract width.
+
 ## 1.0.0: Round 2 prototype (2026-12-17)
 - **sentinel_core** (new, framework-free): `decide()` with seven checks and stable reason codes; Trust Ladder modes; kill switch; fail-closed `blocked()`; `assess_position()` (EWMA VaR → reduce-only hedge); `build_contract()` (Health Contract, A–F grade, empirical-Bayes regime edge map, CUSUM drift); walk-forward `replay()`; cohort value model; Risk Radar; ports and in-memory fakes; `PreTradeGuard` hook with timeout; `safety.py` order-approval invariants; versioned, validated `SentinelConfig`.
 - **app**: `/api/v1` with typed Pydantic models and structured errors; hardened Delta client (signing per docs, retries, 429 handling, circuit breaker, caching, reconciliation by `client_order_id`); SQLite audit store with migrations and per-alert intent claims; webhook token + optional HMAC + replay window + rate limit + size cap; security headers; JSON logs, metrics, event sink; optional Claude narrator with rule-based fallback; `.env` support.

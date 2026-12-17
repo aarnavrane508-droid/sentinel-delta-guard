@@ -24,7 +24,7 @@ Delta trading keys work only from **whitelisted Indian IP addresses**. The host 
 
 ## Option 2 (fallback): laptop + Cloudflare Tunnel
 - `cloudflared tunnel --url http://localhost:8000` gives a public HTTPS URL with no open ports.
-- **The laptop's public IP must be whitelisted on the Delta key**, and it changes with the network. **Campus Wi-Fi is not a reliable IP**: it may be shared, NATed, or rotate. Use a phone hotspot with a known IP, and re-check the whitelist on the day.
+- **The laptop's public IP must be whitelisted on the Delta key**, and it changes with the network. **Campus Wi-Fi is not a reliable IP**: it may be shared, NATed, or rotate. Use a phone hotspot with a known IP, and re-check the whitelist on the day. (Observed during the build: this laptop's public IP changed from 1.39.30.168 to 103.21.125.86 within a few hours on the same campus.)
 - The laptop must stay awake and online.
 
 ## Pre-demo checklist

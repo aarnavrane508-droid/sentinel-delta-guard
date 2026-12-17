@@ -22,6 +22,8 @@ Sentinel sits between the alert and the order. For every alert it checks **live 
 
 **Algo Builder link: Strategy Health Contract.** Every strategy gets a nutrition label: a go-live grade A–F (Bonferroni-adjusted t-stat), a regime edge heat map with a "you are here" marker, and drift state. It could become a verified badge in the Marketplace.
 
+**Strategy Bench and self-calibration.** The Bench shows every strategy × coin with its grade, drift ladder and today's regime verdict (ACTIVE / HALF / PAUSED, with auto-resume). The calibration chart compares the edge Sentinel predicted before each past trade with what the trade realised. On Delta's history the rank correlation is only about 0.03 ± 0.05: the regime edge helps mainly at the low end (the trades it blocks), and most protection comes from the risk, leverage, slippage and drift checks. We show this rather than hide it.
+
 ## Why this goes beyond what Delta offers
 Delta is building natural-language strategy creation and backtesting. Sentinel is not that: a backtest is only an **input**. Sentinel makes the **live, per-order pre-trade decision** and keeps watching the strategy after it goes live. The AI is auditable statistical learning on live data (regime classification, empirical-Bayes edge estimates, CUSUM drift, EWMA VaR). An optional LLM only **narrates** the computed numbers and is never in the decision path.
 
@@ -47,6 +49,7 @@ Web UI  ─────▶ /api/v1/*  ────────────┼─
 6. **Repo + README:** this repository.
 
 ## Honest limitations
+- The regime-edge prediction is **weakly calibrated** on its own (Spearman ≈ 0.03 ± 0.05; see the calibration chart).
 - All four reference strategies grade **D**: they lose money on Delta's history after fees. We publish that; it is the case for a guard.
 - The replay covers the regime-edge and drift checks only (the book and account caps need live state). The value model's user behaviour is simulated and labelled as such.
 - A Demo-account key works only on testnet, and only from whitelisted **Indian IPs**.

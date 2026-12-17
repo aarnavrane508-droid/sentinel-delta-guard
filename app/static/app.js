@@ -118,6 +118,7 @@ async function loadMarket() {
     dd[2].textContent = m.regime.label;
     dd[3].textContent = m.funding_rate_pct_8h === null ? "—" : (m.funding_rate_pct_8h >= 0 ? "+" : "") + fmt(m.funding_rate_pct_8h, 4) + "%";
     setFresh(m.data_age_s, true);
+    state.market = m;
     drawMini(m.candles);
   } catch (e) {
     setFresh(0, false);
@@ -149,6 +150,7 @@ async function loadContract() {
     const c = await api("/api/v1/contract", { symbol: state.symbol, strategy: state.strategy });
     state.contract = c;
     renderContract(c);
+    drawCalib(c.calibration);
     loadScenarios();
   } catch (e) { box.innerHTML = errBox(e, "Could not build the contract"); }
   box.setAttribute("aria-busy", "false");
@@ -203,7 +205,79 @@ function renderContract(c) {
       <div class="heat" role="group" aria-label="Expected edge by market regime">${heat}</div>
       <div class="legend"><span><i style="background:var(--allow)"></i>makes money here</span><span><i style="background:var(--block)"></i>loses money here</span><span>Small samples are pulled toward the overall average (empirical Bayes), so thin cells can't look heroic.</span></div>
       ${c.grade === "D" || c.grade === "F" ? `<p class="small" style="margin-top:12px">Honest result: this common template does not make money on Delta's own history after fees. That is exactly why a bot should not fire it blindly in every market.</p>` : ""}
-    </div>`;
+    </div>
+    ${calibHtml(c.calibration)}`;
+}
+
+function calibHtml(cal) {
+  if (!cal || !cal.buckets || !cal.buckets.length) return "";
+  const sig = Math.abs(cal.spearman) > 2 * cal.spearman_se;
+  return `<div class="calib"><h4><span class="term" tabindex="0" data-tip="Before every past trade, Sentinel predicted its edge using only earlier trades. Here those predictions are grouped from most negative to most positive and compared with what the trades actually returned.">Self-calibration</span> <span class="muted small">predicted vs realised, walk-forward, n=${cal.n}</span></h4>
+    <div class="chart-wrap small-chart"><canvas id="calibChart" role="img" aria-label="Predicted versus realised edge by bucket"></canvas></div>
+    <p class="small muted">Rank correlation ${fmt(cal.spearman, 2)} ± ${fmt(cal.spearman_se, 2)}: ${sig ? "the prediction carries real signal" : "<b>weak on its own</b>: it helps mainly at the low end (the trades it blocks), and most protection comes from the risk, leverage, slippage and drift checks"}. Positive-edge trades averaged ${esc(cal.positive_edge.mean_bps)} bps (n=${cal.positive_edge.n}), the rest ${esc(cal.non_positive_edge.mean_bps)} bps (n=${cal.non_positive_edge.n}).</p></div>`;
+}
+function drawCalib(cal) {
+  if (!window.Chart || !cal || !cal.buckets || !cal.buckets.length || !$("#calibChart")) return;
+  chartDefaults();
+  if (state.charts.calib) state.charts.calib.destroy();
+  state.charts.calib = new Chart($("#calibChart"), { type: "bar",
+    data: { labels: cal.buckets.map((b, i) => (["lowest predicted", "low", "middle", "high", "highest predicted"][i] || "q" + (i + 1)) + " (n=" + b.n + ")"),
+      datasets: [{ label: "Predicted (bps)", data: cal.buckets.map((b) => b.predicted_bps), backgroundColor: css("--faint") },
+                 { label: "Realised (bps)", data: cal.buckets.map((b) => b.realised_bps), backgroundColor: cal.buckets.map((b) => b.realised_bps >= 0 ? css("--allow") : css("--block")) }] },
+    options: { responsive: true, maintainAspectRatio: false, animation: false,
+      plugins: { legend: { position: "top", align: "end", labels: { boxWidth: 10 } },
+        tooltip: { callbacks: { afterLabel: (c) => { const b = cal.buckets[c.dataIndex]; return `n=${b.n} · SE ${b.se_bps} bps · win ${Math.round(b.win_rate * 100)}%`; } } } },
+      scales: { y: { ticks: { callback: (v) => v + " bps" } }, x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false } } } } });
+}
+
+/* ── strategy bench ─────────────────────────────────── */
+async function loadBench() {
+  const box = $("#benchBox");
+  try {
+    const r = await api("/api/v1/bench");
+    const icon = { ACTIVE: "✓", HALF: "!", PAUSED: "✕" }, cls = { ACTIVE: "ALLOW", HALF: "RESIZE", PAUSED: "BLOCK" };
+    box.innerHTML = `<div class="table-wrap"><table class="log"><caption class="sr-only">Strategy Bench</caption>
+      <thead><tr><th scope="col">Strategy</th><th scope="col">Grade</th><th scope="col">Drift</th><th scope="col">Edge today</th><th scope="col">Status</th><th scope="col">Why</th></tr></thead><tbody>
+      ${r.rows.map((x) => `<tr><td><b>${esc(x.strategy_name)}</b> <span class="mono muted">${esc(x.symbol)}</span></td><td class="mono">${esc(x.grade)}</td>
+        <td class="small">${esc(x.drift)}</td><td class="mono">${x.edge_bps > 0 ? "+" : ""}${esc(x.edge_bps)} ± ${esc(x.se_bps)} bps <span class="muted">n=${x.n_cell}</span></td>
+        <td><span class="tag ${cls[x.status]}">${icon[x.status]} ${esc(x.status)}</span></td><td class="why-cell small">${esc(x.why)}</td></tr>`).join("")}
+      </tbody></table></div><p class="small muted">${esc(r.rule)}</p>`;
+  } catch (e) { box.innerHTML = errBox(e, "Bench unavailable"); }
+}
+
+/* ── order-book depth ───────────────────────────────── */
+function drawDepth(d) {
+  const el = $("#depthChart");
+  if (!el || !window.Chart || !state.market || d.is_replay || state.market.symbol !== d.symbol) { if (el) el.closest(".depth").hidden = true; return; }
+  const bk = state.market.book;
+  if (!bk.bids.length || !bk.asks.length) { el.closest(".depth").hidden = true; return; }
+  chartDefaults();
+  let cb = 0, ca = 0;
+  const bids = bk.bids.map(([p, q]) => ({ x: p, y: (cb += q) })).reverse();
+  const asks = bk.asks.map(([p, q]) => ({ x: p, y: (ca += q) }));
+  const req = d.requested.size, side = d.requested.side;
+  const ann = { id: "orderLine", afterDatasetsDraw(ch) {
+    const ys = ch.scales.y, xs = ch.scales.x, ctx = ch.ctx;
+    [[req, "requested " + req, css("--muted")], [d.approved.size, d.approved.size ? "approved " + d.approved.size : "", css("--ink")]].forEach(([v, label, col]) => {
+      if (!v) return;
+      const y = ys.getPixelForValue(v);
+      if (y < ys.top || y > ys.bottom) return;
+      ctx.save(); ctx.strokeStyle = col; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(xs.left, y); ctx.lineTo(xs.right, y); ctx.stroke();
+      ctx.fillStyle = col; ctx.font = "11px IBM Plex Mono, monospace"; ctx.fillText(label, xs.left + 4, y - 4); ctx.restore();
+    });
+  } };
+  if (state.charts.depth) state.charts.depth.destroy();
+  state.charts.depth = new Chart(el, { type: "line", plugins: [ann],
+    data: { datasets: [
+      { label: "Bids (cumulative)", data: bids, stepped: true, borderColor: css("--allow"), backgroundColor: "transparent", pointRadius: 0, borderWidth: side === "sell" ? 2.5 : 1.2 },
+      { label: "Asks (cumulative)", data: asks, stepped: true, borderColor: css("--block"), backgroundColor: "transparent", pointRadius: 0, borderWidth: side === "buy" ? 2.5 : 1.2 }] },
+    options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+      plugins: { legend: { position: "top", align: "end", labels: { boxWidth: 10 } } },
+      scales: { x: { type: "linear", ticks: { maxTicksLimit: 5, callback: (v) => fmt(v, 0) } },
+        y: { type: "logarithmic", min: 1, title: { display: true, text: "contracts (log)" }, ticks: { callback: (v) => [1, 10, 100, 1000, 10000, 100000, 1000000].includes(v) ? v.toLocaleString() : "" } } } } });
+  const visible = side === "buy" ? ca : cb;
+  $("#depthNote").textContent = `This order is ${fmt(req / visible * 100, req / visible < 0.01 ? 3 : 1)}% of the ${visible.toLocaleString()} contracts visible on the ${side === "buy" ? "ask" : "bid"} side (top 25 levels).`;
+  el.closest(".depth").hidden = false;
 }
 
 /* ── scenarios ──────────────────────────────────────── */
@@ -300,11 +374,14 @@ function renderDecision(d) {
             <button type="button" class="chip" data-q="What would make it ALLOW?">What would make it ALLOW?</button></div>
           <div class="ask-out" id="askOut" aria-live="polite"></div>
         </div>
+        <div class="depth" hidden><h4 class="small" style="margin:14px 0 6px">Live order book · where this order would fill</h4>
+          <div class="chart-wrap small-chart"><canvas id="depthChart" role="img" aria-label="Cumulative order book depth with the order size marked"></canvas></div><p class="small muted" id="depthNote"></p></div>
         <details class="adv"><summary>Audit details</summary>
           <p class="mono small">decision ${esc(d.decision_id)}<br>alert ${esc(d.alert_id)}<br>mode ${esc(d.mode)} · computed ${esc(d.computed_action)}<br>codes ${esc(d.reason_codes.join(", "))}<br>vol × ${esc(d.vol_multiplier)} · source ${esc(d.source)}<br>price source: ${esc(d.market.price_source || "")}</p>
         </details>
       </div>
     </div>`;
+  drawDepth(d);
   $("#narrateBtn").addEventListener("click", () => ask(null));
   $("#askForm").addEventListener("submit", (e) => { e.preventDefault(); const q = $("#askQ").value.trim(); if (q) ask(q); });
   $$(".qchips .chip").forEach((b) => b.addEventListener("click", () => ask(b.dataset.q)));
@@ -557,7 +634,8 @@ function initStepper() {
 }
 function rerenderCharts() {
   ["surv", "rep"].forEach((k) => { if (state.charts[k]) { state.charts[k].destroy(); state.charts[k] = null; } });
-  if (state.contract) renderContract(state.contract);
+  if (state.contract) { renderContract(state.contract); drawCalib(state.contract.calibration); }
+  if (state.decision) renderDecision(state.decision);
   loadValue();
   if (!$("#pane-replay").hidden) loadReplay();
   if (state.charts.miniSeries) state.charts.miniSeries.applyOptions({ lineColor: css("--ink") });
@@ -620,7 +698,7 @@ function init() {
 
   (async () => {
     await loadStatus();
-    loadMarket(); loadContract(); loadLog(); loadValue();
+    await loadMarket(); loadContract(); loadLog(); loadValue(); loadBench();
     runCheck(alertBody());
   })();
   setInterval(loadMarket, 15000);

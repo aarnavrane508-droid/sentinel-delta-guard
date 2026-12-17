@@ -538,6 +538,29 @@
         ]
       }
     },
+    "/api/v1/bench": {
+      "get": {
+        "operationId": "bench_api_v1_bench_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Bench Api V1 Bench Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Bench",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
     "/api/v1/chaos": {
       "post": {
         "operationId": "chaos_api_v1_chaos_post",

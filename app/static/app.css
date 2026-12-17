@@ -198,7 +198,7 @@ pre.code { background: var(--sunk); padding: var(--s3); border-radius: var(--r-c
 .checks .nm { font-weight: 600; font-size: var(--t13); }
 .checks .sm { font: 400 var(--t12)/1.45 var(--mono); color: var(--text); margin-top: 2px; }
 .checks .dt { font-size: var(--t12); color: var(--muted); margin-top: 2px; }
-.checks .ef { font: 600 var(--t12)/1 var(--mono); white-space: nowrap; padding: 4px 6px; border-radius: 4px; background: var(--sunk); }
+.checks .ef { font: 600 var(--t12)/1.35 var(--mono); max-width: 170px; text-align: right; padding: 4px 6px; border-radius: 4px; background: var(--sunk); }
 .checks .code { font: 500 10px/1 var(--mono); color: var(--faint); letter-spacing: .03em; margin-top: 4px; }
 .receipt { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: var(--s4); }
 .receipt p { margin: 0 0 var(--s3); font-size: var(--t15); line-height: 1.6; }
@@ -298,3 +298,10 @@ table.log { width: 100%; border-collapse: collapse; font-size: var(--t13); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* ── calibration, bench, depth ───────────────────────── */
+.calib { margin-top: var(--s2); grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: var(--s4); }
+.calib .chart-wrap.small-chart { height: 220px; }
+.calib h4 { margin: 0 0 var(--s2); font-size: var(--t13); font-weight: 600; }
+.chart-wrap.small-chart { height: 190px; }
+.sub-h { font-size: var(--t15); font-weight: 600; margin: var(--s6) 0 var(--s3); display: flex; gap: var(--s2); align-items: baseline; flex-wrap: wrap; }

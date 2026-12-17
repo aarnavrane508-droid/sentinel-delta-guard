@@ -4,6 +4,7 @@
 - **All four reference strategies grade D** on Delta's history after fees. Sentinel guards them; it cannot make them profitable. In the replay, the guard reduces losses and drawdown but the P&L stays negative.
 - The **replay and the value model apply only the regime-edge and drift checks** walk-forward. The risk-budget, liquidation, slippage and funding checks need live book and account state, so the simulated benefit is understated in some ways and overstated in others: there is no market impact and no behavioural response to resizing.
 - **User behaviour in the cohort model is simulated.** The pain thresholds are assumptions, not Delta data, and lifetime assumes a constant quarterly churn rate. Treat the fee uplift as a hypothesis to validate in Observe mode.
+- **The regime-edge prediction is weakly calibrated.** Walk-forward rank correlation between predicted and realised trade return is about 0.03 ± 0.05 (EMA 21/55 BTCUSD) and similar for the other templates, which is not significant. It is useful mainly at the low end (blocking the worst cells); the highest-predicted bucket did not outperform. The app shows this in the Health Contract.
 - The regime model uses two features on hourly bars. It does not see news, order flow, open interest shifts or cross-asset moves.
 - **The "live" drift window is the last 60 days of backtest trades.** In production, live fills per strategy id would replace it.
 - Parametric normal VaR understates fat tails; we fatten it ×1.25 in the high-vol regime, which is a heuristic.

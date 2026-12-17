@@ -123,3 +123,23 @@ def test_latency_budget(bundle, live_market, now):
         decide(make_alert(now, alert_id=f"l{i}", size=50, leverage=20), snap, track, make_account())
     per = (time.perf_counter() - t0) / 200 * 1000
     assert per < 20, f"{per:.2f} ms per decision"
+
+
+def test_edge_calibration_is_walk_forward_and_reports_uncertainty(bundle):
+    from sentinel_core.replay import edge_calibration, walk_forward
+    c = bundle.contract
+    cal = edge_calibration(bundle.trades, c.contract_mean, c.contract_std)
+    assert cal["n"] > 50 and len(cal["buckets"]) == 5
+    assert sum(b["n"] for b in cal["buckets"]) == cal["n"]
+    assert -1 <= cal["spearman"] <= 1 and cal["spearman_se"] > 0
+    preds = [b["predicted_bps"] for b in cal["buckets"]]
+    assert preds == sorted(preds)
+    # the multiplier and the edge come from the same walk-forward pass
+    wf = walk_forward(bundle.trades, c.contract_mean, c.contract_std)
+    assert all((m is None) == (e is None) for m, e in wf)
+
+
+def test_spearman_known_values():
+    from sentinel_core.replay import _spearman
+    assert _spearman([1, 2, 3, 4], [10, 20, 30, 40]) == pytest.approx(1.0)
+    assert _spearman([1, 2, 3, 4], [4, 3, 2, 1]) == pytest.approx(-1.0)
