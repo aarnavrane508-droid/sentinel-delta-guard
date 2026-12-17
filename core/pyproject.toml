@@ -1,0 +1,18 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sentinel-core"
+version = "1.0.0"
+description = "Framework-free pre-trade risk guard and strategy-health engine (Sentinel)."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary - Team SuperOX hackathon prototype" }
+dependencies = ["numpy>=1.26", "pandas>=2.1"]
+
+[project.optional-dependencies]
+test = ["pytest>=7.4"]
+
+[tool.setuptools.packages.find]
+include = ["sentinel_core*"]
