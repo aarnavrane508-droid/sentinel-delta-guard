@@ -135,8 +135,10 @@ async function loadTicker() {
     $$(".ticker-item", track).forEach((el) => { (tickerEls[el.dataset.s] = tickerEls[el.dataset.s] || []).push(el); });
     requestAnimationFrame(() => track.style.setProperty("--tick-dur", Math.max(60, track.scrollWidth / 2 / 42) + "s"));
     $(".ticker").setAttribute("aria-label", `Live prices of ${d.count} Delta India perpetuals, updated every 5 seconds`);
+    renderMovers(d.tickers);
     return;
   }
+  renderMovers(d.tickers);
   d.tickers.forEach((t) => (tickerEls[t.symbol] || []).forEach((el) => {
     const px = el.querySelector(".px"), ch = el.querySelector(".ch");
     const prev = el._p; el._p = t.price;
@@ -184,7 +186,7 @@ async function loadMarket() {
     const m = await api("/api/v1/market/" + state.symbol);
     const dd = $$("#mStats dd");
     dd.forEach((d) => d.classList.remove("skel"));
-    tweenPrice(dd[0], m.mark_price, m.symbol);
+    if (!state.live.lastTrade || dd[0]._sym !== m.symbol) tweenPrice(dd[0], m.mark_price, m.symbol);
     dd[1].textContent = pct(m.change_24h_pct, 2);
     dd[1].className = m.change_24h_pct >= 0 ? "up" : "down";
     dd[1].setAttribute("aria-label", "24 hour change " + pct(m.change_24h_pct, 2));
@@ -224,30 +226,194 @@ async function loadWatch() {
   }
 }
 
-function drawMini(candles) {
+state.chartType = "candles";
+function chartColors() { return { up: hexOf("--allow"), down: hexOf("--block"), text: css("--muted"), grid: css("--sep") }; }
+function makeMainChart() {
   const el = $("#miniChart");
-  if (!window.LightweightCharts || !candles.length) return;
-  const upTrend = candles[candles.length - 1].close >= candles[0].close;
-  const col = upTrend ? hexOf("--allow") : hexOf("--block");
-  if (!state.charts.mini) {
-    state.charts.mini = LightweightCharts.createChart(el, { height: el.clientHeight || 132,
-      layout: { background: { color: "transparent" }, textColor: css("--muted"), attributionLogo: false,
-        fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif", fontSize: 11 },
-      grid: { vertLines: { visible: false }, horzLines: { color: css("--line"), style: 1 } }, rightPriceScale: { visible: true, borderVisible: false },
-      timeScale: { visible: true, borderVisible: false, timeVisible: false,
-        // one label per day ("Dec 17"), none for intraday ticks: no repeated day numbers
-        tickMarkFormatter: (t) => { const d = new Date(t * 1000); return d.getUTCHours() === 0 ? d.toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" }) : ""; } }, crosshair: { vertLine: { color: css("--line-strong") }, horzLine: { visible: false } },
-      handleScroll: false, handleScale: false });
-    const opts = { lineWidth: 2, priceLineVisible: false, lastValueVisible: true };
-    state.charts.miniSeries = state.charts.mini.addSeries ? state.charts.mini.addSeries(LightweightCharts.AreaSeries, opts) : state.charts.mini.addAreaSeries(opts);
-    new ResizeObserver(() => state.charts.mini.applyOptions({ width: el.clientWidth })).observe(el);
+  if (!window.LightweightCharts) return null;
+  const c = chartColors();
+  const chart = LightweightCharts.createChart(el, { height: el.clientHeight || 360,
+    layout: { background: { color: "transparent" }, textColor: c.text, fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif", fontSize: 11.5 },
+    grid: { vertLines: { visible: false }, horzLines: { color: c.grid, style: 1 } },
+    rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.08, bottom: 0.06 } },
+    timeScale: { borderVisible: false, timeVisible: false, rightOffset: 4, barSpacing: 7,
+      tickMarkFormatter: (t) => { const d = new Date(t * 1000); return d.getUTCHours() === 0 ? d.toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" }) : ""; } },
+    crosshair: { mode: 0, vertLine: { color: c.grid, labelBackgroundColor: "#2C2C2E" }, horzLine: { color: c.grid, labelBackgroundColor: "#2C2C2E" } },
+    handleScroll: { mouseWheel: false, pressedMouseMove: true }, handleScale: { mouseWheel: false, pinch: true } });
+  new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth })).observe(el);
+  return chart;
+}
+function setSeries() {
+  const ch = state.charts.main; if (!ch) return;
+  if (state.charts.series) ch.removeSeries(state.charts.series);
+  const c = chartColors();
+  const last = state.bars && state.bars.length ? state.bars[state.bars.length - 1].close : 1000;
+  const priceFormat = { type: "price", precision: last < 100 ? 3 : (last < 10000 ? 2 : 1), minMove: last < 100 ? 0.001 : (last < 10000 ? 0.01 : 0.1) };
+  if (state.chartType === "candles") {
+    state.charts.series = ch.addCandlestickSeries({ upColor: c.up, downColor: c.down, wickUpColor: c.up, wickDownColor: c.down, borderVisible: false, priceFormat });
+  } else if (state.chartType === "bars") {
+    state.charts.series = ch.addBarSeries({ upColor: c.up, downColor: c.down, thinBars: false, priceFormat });
+  } else {
+    const up = state.bars && state.bars.length && state.bars[state.bars.length - 1].close >= state.bars[0].close;
+    const col = up ? c.up : c.down;
+    state.charts.series = ch.addAreaSeries({ lineColor: col, lineWidth: 2, topColor: col + "50", bottomColor: col + "00", priceFormat });
   }
-  state.charts.mini.applyOptions({ layout: { textColor: css("--muted") }, grid: { horzLines: { color: css("--line"), style: 1 } } });
-  const last = candles[candles.length - 1].close;
-  state.charts.miniSeries.applyOptions({ lineColor: col, lineWidth: 2, topColor: col + "55", bottomColor: col + "00",
-    priceFormat: { type: "price", precision: last < 100 ? 3 : (last < 10000 ? 2 : 0), minMove: last < 100 ? 0.001 : (last < 10000 ? 0.01 : 1) } });
-  state.charts.miniSeries.setData(candles.map((c) => ({ time: c.time, value: c.close })));
-  state.charts.mini.timeScale().fitContent();
+  paintSeries();
+}
+function paintSeries() {
+  const sr = state.charts.series; if (!sr || !state.bars) return;
+  sr.setData(state.chartType === "line" ? state.bars.map((b) => ({ time: b.time, value: b.close })) : state.bars);
+}
+function drawMini(candles) {           // kept name: called by loadMarket with closed 1h candles
+  if (!window.LightweightCharts || !candles.length) return;
+  if (!state.charts.main) state.charts.main = makeMainChart();
+  const forming = state.bars && state.bars.length && state.bars[state.bars.length - 1].time > candles[candles.length - 1].time
+    ? state.bars[state.bars.length - 1] : null;
+  const symChanged = state.barsSym !== state.symbol;
+  state.bars = candles.map((c) => ({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close }));
+  if (forming && !symChanged) state.bars.push(forming);
+  state.barsSym = state.symbol;
+  if (!state.charts.series || symChanged) { setSeries(); state.charts.main.timeScale().fitContent(); }
+  else paintSeries();
+}
+function liveBar(price, tSec) {         // fold a real trade / mark into the forming hourly candle
+  if (!state.bars || !state.bars.length || !state.charts.series) return;
+  const hs = Math.floor(tSec / 3600) * 3600;
+  let bar = state.bars[state.bars.length - 1];
+  if (bar.time < hs) { bar = { time: hs, open: price, high: price, low: price, close: price }; state.bars.push(bar); }
+  else if (bar.time === hs) { bar.high = Math.max(bar.high, price); bar.low = Math.min(bar.low, price); bar.close = price; }
+  else return;
+  state.charts.series.update(state.chartType === "line" ? { time: bar.time, value: bar.close } : { ...bar });
+}
+function setForming(f) {
+  if (!f || !state.bars || !state.bars.length) return;
+  const last = state.bars[state.bars.length - 1];
+  if (last.time === f.time) { last.open = f.open; last.high = Math.max(last.high, f.high); last.low = Math.min(last.low, f.low); last.close = f.close; }
+  else if (f.time > last.time) state.bars.push({ ...f });
+  if (state.charts.series) state.charts.series.update(state.chartType === "line" ? { time: f.time, value: f.close } : { ...state.bars[state.bars.length - 1] });
+}
+
+/* ── live stream: Delta public WebSocket (trades ~1-2/s), REST quote fallback every second ── */
+state.live = { ws: null, sym: null, open: false, lastTrade: null, pending: null, raf: 0, pollT: 0 };
+function applyTrade(price, tSec) {
+  state.live.lastTrade = { price, tSec };
+  if (state.live.raf) return;
+  state.live.raf = requestAnimationFrame(() => {
+    state.live.raf = 0;
+    const lt = state.live.lastTrade; if (!lt) return;
+    const dd = $$("#mStats dd"); dd[0].classList.remove("skel"); tweenPrice(dd[0], lt.price, state.symbol);
+    const row = $(`#symTabs button[data-sym="${state.symbol}"] [data-w="px"]`); if (row) row.textContent = fmt(lt.price, lt.price < 100 ? 3 : 1);
+    const st = $$("#statLine dd"); if (st[4]) { st[4].classList.remove("skel"); st[4].textContent = "$" + fmt(lt.price, lt.price < 100 ? 3 : 1); }
+    liveBar(lt.price, lt.tSec);
+    setFresh(Math.max(0, Date.now() / 1000 - lt.tSec), true);
+  });
+}
+function connectLive() {
+  const sym = state.symbol;
+  if (state.live.ws && state.live.sym === sym && state.live.open) return;
+  try { if (state.live.ws) state.live.ws.close(); } catch (e) { /* ignore */ }
+  let ws;
+  try { ws = new WebSocket("wss://socket.india.delta.exchange"); } catch (e) { startPoll(); return; }
+  state.live = { ...state.live, ws, sym, open: false };
+  const giveUp = setTimeout(() => { if (!state.live.open) startPoll(); }, 5000);
+  ws.onopen = () => {
+    state.live.open = true; clearTimeout(giveUp); stopPoll(); $("#liveDot").classList.add("on");
+    ws.send(JSON.stringify({ type: "subscribe", payload: { channels: [{ name: "all_trades", symbols: [sym] }] } }));
+  };
+  ws.onmessage = (ev) => {
+    let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+    if (m.symbol !== state.symbol) return;
+    if (m.type === "all_trades") applyTrade(parseFloat(m.price), m.timestamp / 1e6);
+    else if (m.type === "all_trades_snapshot" && m.trades && m.trades.length) applyTrade(parseFloat(m.trades[0].price), m.trades[0].timestamp / 1e6);
+  };
+  ws.onclose = () => { state.live.open = false; $("#liveDot").classList.remove("on"); if (state.live.ws === ws) { startPoll(); setTimeout(connectLive, 4000); } };
+  ws.onerror = () => { try { ws.close(); } catch (e) { /* ignore */ } };
+}
+async function loadQuote() {
+  try {
+    const q = await api("/api/v1/quote/" + state.symbol);
+    if (q.symbol !== state.symbol) return;
+    setForming(q.forming);
+    const st = $$("#statLine dd");
+    const vals = [q.high_24h && "$" + fmt(q.high_24h, q.high_24h < 100 ? 3 : 1), q.low_24h && "$" + fmt(q.low_24h, q.low_24h < 100 ? 3 : 1),
+      usd(q.volume_24h_usd), usd(q.oi_usd)];
+    vals.forEach((v, i) => { if (st[i]) { st[i].classList.remove("skel"); st[i].textContent = v || "—"; } });
+    if (!state.live.open) applyTrade(q.mark_price, q.data_time || Date.now() / 1000);
+    $("#ovMeta").textContent = `${state.symbol} · updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}`;
+  } catch (e) { /* keep last */ }
+}
+function startPoll() { if (!state.live.pollT) state.live.pollT = setInterval(loadQuote, 1000); }
+function stopPoll() { if (state.live.pollT) { clearInterval(state.live.pollT); state.live.pollT = 0; } }
+
+/* ── market overview: real movers from all Delta perpetuals ─────────────────── */
+function renderMovers(tickers) {
+  const liquid = tickers.filter((t) => t.volume_24h_usd >= 1e6);
+  const row = (t) => `<li><span><b>${esc(t.symbol.replace(/USD$/, ""))}</b><small>${esc(t.name)}</small></span><span class="px">${fmt(t.price, priceDp(t.price))}</span><span class="ch ${t.change_24h_pct >= 0 ? "up" : "down"}">${pct(t.change_24h_pct, 2)}</span></li>`;
+  const byChg = [...liquid].sort((x, y) => y.change_24h_pct - x.change_24h_pct);
+  $("#gainers").innerHTML = byChg.slice(0, 5).map(row).join("") || `<li class="muted">No data</li>`;
+  $("#losers").innerHTML = byChg.slice(-5).reverse().map(row).join("") || `<li class="muted">No data</li>`;
+}
+
+/* ── Beta: live risk scanner ─────────────────────────────────────────────────── */
+state.scan = { rows: [], sort: "volume_24h_usd", asc: false, tier: "all", q: "", all: false, timer: 0 };
+async function loadScanner() {
+  try {
+    const d = await api("/api/v1/beta/scanner");
+    state.scan.rows = d.rows;
+    const t = d.tiers || {};
+    const sum = $$("#scanSum b");
+    [String(d.count), (d.median_safe_leverage || "—") + "×", `${t.calm || 0} / ${t.elevated || 0} / ${t.extreme || 0}`, String(t.thin || 0)]
+      .forEach((v, i) => { sum[i].classList.remove("skel"); sum[i].textContent = v; });
+    $("#scanAsOf").textContent = "Updated " + new Date(d.as_of * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    $("#scanMethod").textContent = Object.values(d.method).join(" · ");
+    renderScanner();
+  } catch (e) { $("#scanTable tbody").innerHTML = `<tr><td colspan="9">${errBox(e, "Scanner unavailable")}</td></tr>`; }
+}
+function renderScanner() {
+  const sc = state.scan, q = sc.q.trim().toLowerCase();
+  let rows = sc.rows.filter((r) => (sc.tier === "all" || r.tier === sc.tier) && (!q || r.symbol.toLowerCase().includes(q) || r.name.toLowerCase().includes(q)));
+  const k = sc.sort;
+  rows.sort((x, y) => { const a = x[k], b = y[k]; if (a === null || a === undefined) return 1; if (b === null || b === undefined) return -1;
+    return (typeof a === "string" ? a.localeCompare(b) : a - b) * (sc.asc ? 1 : -1); });
+  const total = rows.length;
+  if (!sc.all) rows = rows.slice(0, 40);
+  $("#scanMore").textContent = sc.all ? "Show fewer" : `Show all ${total}`;
+  $("#scanMore").hidden = total <= 40;
+  $$("#scanTable th[data-sort]").forEach((th) => { th.classList.toggle("sorted", th.dataset.sort === k); th.classList.toggle("asc", th.dataset.sort === k && sc.asc); });
+  $("#scanTable tbody").innerHTML = rows.length ? rows.map((r) => `<tr>
+    <td><b>${esc(r.symbol.replace(/USD$/, ""))}</b><small>${esc(r.name)}</small></td>
+    <td class="r">${fmt(r.price, priceDp(r.price))}</td>
+    <td class="r ${r.change_24h_pct >= 0 ? "up" : "down"}">${pct(r.change_24h_pct, 2)}</td>
+    <td class="r">${r.sigma_daily_pct === null ? "—" : fmt(r.sigma_daily_pct, 2) + "%"}</td>
+    <td><span class="levbar"><i style="--w:${Math.min(100, (r.safe_leverage || 0) / 50 * 100)}%"></i><b>${r.safe_leverage ? r.safe_leverage + "×" : "—"}</b></span></td>
+    <td class="r">${r.funding_annual_pct === null ? "—" : (r.funding_annual_pct > 0 ? "+" : "") + fmt(r.funding_annual_pct, 1) + "%"}</td>
+    <td class="r">${r.spread_bps === null ? "—" : fmt(r.spread_bps, r.spread_bps < 10 ? 2 : 0) + " bps"}</td>
+    <td class="r">${usd(r.volume_24h_usd)}</td>
+    <td><span class="tier ${esc(r.tier)}">${esc(r.tier)}</span></td></tr>`).join("") : `<tr><td colspan="9" class="muted">No instruments match.</td></tr>`;
+}
+function initScanner() {
+  $("#scanQ").addEventListener("input", debounce((e) => { state.scan.q = e.target.value; renderScanner(); }, 150));
+  bindSeg($("#scanTier"), "tier", (v) => { state.scan.tier = v; renderScanner(); });
+  $$("#scanTable th[data-sort]").forEach((th) => th.addEventListener("click", () => {
+    const k = th.dataset.sort; state.scan.asc = state.scan.sort === k ? !state.scan.asc : (k === "symbol" || k === "tier"); state.scan.sort = k; renderScanner(); }));
+  $("#scanMore").addEventListener("click", () => { state.scan.all = !state.scan.all; renderScanner(); });
+}
+
+/* ── views (top bar) ─────────────────────────────────────────────────────────── */
+const VIEWS = ["markets", "trade", "guard", "contract", "protect", "value", "activity", "beta"];
+function route() {
+  const h = location.hash || "#/markets";
+  let view = null, target = null;
+  if (h.startsWith("#/")) view = h.slice(2);
+  else { target = document.getElementById(decodeURIComponent(h.slice(1))); const host = target && target.closest("[data-view]"); view = host ? host.dataset.view : null; }
+  if (!VIEWS.includes(view)) view = "markets";
+  $$("main [data-view]").forEach((sec) => { sec.hidden = !(sec.dataset.view === view || sec.dataset.view === "all"); });
+  $$(".stepper a[data-nav]").forEach((a) => { const on = a.dataset.nav === view; a.classList.toggle("active", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  if (target && target.dataset.view !== "all") requestAnimationFrame(() => target.scrollIntoView({ block: "start" })); else window.scrollTo({ top: 0 });
+  clearInterval(state.scan.timer);
+  if (view === "beta") { loadScanner(); state.scan.timer = setInterval(loadScanner, 10000); }
+  if (view === "value" && !$("#pane-replay").hidden) loadReplay();
+  document.title = `Sentinel · ${view[0].toUpperCase() + view.slice(1)}`;
 }
 
 /* ── 1. contract ────────────────────────────────────── */
@@ -1029,11 +1195,13 @@ function rerenderCharts() {
   if (state.decision) renderDecision(state.decision);
   loadValue();
   if (!$("#pane-replay").hidden) loadReplay();
-  if (state.market) drawMini(state.market.candles);          // recolour with the new theme's green / red
+  if (state.charts.main) { const c = chartColors(); state.charts.main.applyOptions({ layout: { textColor: c.text }, grid: { horzLines: { color: c.grid } } }); setSeries(); }
 }
 
 function init() {
-  initTips(); initStepper(); initSliders(); initReveal(); loadTicker();
+  initTips(); initSliders(); initScanner(); loadTicker();
+  window.addEventListener("hashchange", route); route();
+  bindSeg($("#chartType"), "ct", (v) => { state.chartType = v; setSeries(); });
   const autoCheck = debounce(() => runCheck(alertBody()), 400);
 
   bindSeg($("#sideSeg"), "side", (v) => { state.side = v; autoCheck(); });
@@ -1060,7 +1228,8 @@ function init() {
     $$("#symTabs button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); });
     loadWatch();
     $("#tSym").textContent = state.symbol; $("#tLimit").value = ""; $("#tSL").value = ""; $("#tTP").value = "";
-    loadMarket().then(() => { updateNotional(); previewTicket(); }); loadContract(); if (!$("#pane-replay").hidden) loadReplay();
+    state.live.lastTrade = null;
+    loadMarket().then(() => { updateNotional(); previewTicket(); loadQuote(); connectLive(); }); loadContract(); if (!$("#pane-replay").hidden) loadReplay();
   });
   $(".top-actions .seg").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-lang]"); if (!b) return;
@@ -1095,14 +1264,15 @@ function init() {
 
   (async () => {
     await loadStatus();
-    await loadMarket(); loadContract(); loadLog(); loadValue(); loadBench();
+    await loadMarket(); loadQuote(); connectLive(); loadContract(); loadLog(); loadValue(); loadBench();
     updateNotional(); loadDesk(); previewTicket(); loadWatch();
     if (state.status && state.status.controls) {
       const m = state.status.controls.webhook_mode;
       state.mode = m; $$("#modeSeg button").forEach((x) => { const on = x.dataset.mode === m; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
     }
   })();
-  setInterval(loadMarket, 5000);
+  setInterval(loadMarket, 30000);
+  setInterval(() => { if (state.live.open) loadQuote(); }, 15000);   // stats strip + forming candle reconcile
   setInterval(loadWatch, 10000);
   setInterval(loadTicker, 5000);
   setInterval(loadDesk, 12000);

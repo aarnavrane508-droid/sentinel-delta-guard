@@ -47,6 +47,9 @@ class FakeDelta:
         if p == "/v2/tickers":
             return self._ok([{"symbol": s, "contract_type": "perpetual_futures", "description": f"{s} Perpetual",
                               "mark_price": str(float(self.frames[s]["close"].iloc[-1])), "mark_change_24h": "1.5",
+                              "mark_high_24h": str(float(self.frames[s]["close"].iloc[-1]) * 1.02),
+                              "mark_low_24h": str(float(self.frames[s]["close"].iloc[-1]) * 0.98), "funding_rate": "0.01",
+                              "quotes": {"best_bid": "100", "best_ask": "100.01"},
                               "turnover_usd": str(1e6 * (i + 1)), "timestamp": int(time.time() * 1e6)}
                              for i, s in enumerate(("BTCUSD", "ETHUSD"))] +
                             [{"symbol": "C-BTC-50000-171226", "contract_type": "call_options", "mark_price": "10"}])
@@ -56,6 +59,7 @@ class FakeDelta:
                 raise httpx.ConnectError("down")
             last = float(self.frames[sym]["close"].iloc[-1])
             return self._ok({"symbol": sym, "mark_price": str(last), "spot_price": str(last), "funding_rate": "0.01",
+                             "mark_high_24h": str(last * 1.02), "mark_low_24h": str(last * 0.98),
                              "timestamp": int(time.time() * 1e6), "contract_value": "0.001" if sym == "BTCUSD" else "0.01",
                              "mark_change_24h": "0.5", "oi_value_usd": "1", "turnover_usd": "1"})
         if p.startswith("/v2/l2orderbook/"):

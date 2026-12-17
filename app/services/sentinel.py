@@ -146,6 +146,36 @@ class SentinelService:
         return {"count": len(rows), "data_time": newest, "data_age_s": round(time.time() - newest, 1) if newest else None,
                 "tickers": rows}
 
+    def quote(self, symbol: str) -> dict[str, Any]:
+        """Per-second live quote: mark price plus the still-forming 1h candle from Delta (real OHLC)."""
+        self._sym(symbol)
+        t = self.http.public(f"/v2/tickers/{symbol}", ttl=0.8)
+        now = int(time.time())
+        hs = now // 3600 * 3600
+        forming = None
+        try:
+            rows = self.http.public("/v2/history/candles", {"resolution": "1h", "symbol": symbol, "start": hs, "end": now + 60}, ttl=3.0)
+            cur = next((r for r in rows if int(r["time"]) == hs), None)
+            if cur:
+                forming = {"time": hs, "open": float(cur["open"]), "high": float(cur["high"]), "low": float(cur["low"]),
+                           "close": float(cur["close"])}
+        except DeltaError:
+            forming = None
+        ts = float(t.get("timestamp") or 0) / 1e6
+        return {"symbol": symbol, "mark_price": float(t["mark_price"]), "change_24h_pct": float(t.get("mark_change_24h") or 0),
+                "funding_rate_pct_8h": float(t["funding_rate"]) if t.get("funding_rate") is not None else None,
+                "high_24h": float(t["mark_high_24h"]) if t.get("mark_high_24h") else None,
+                "low_24h": float(t["mark_low_24h"]) if t.get("mark_low_24h") else None,
+                "volume_24h_usd": float(t.get("turnover_usd") or 0), "oi_usd": float(t.get("oi_value_usd") or 0),
+                "data_time": ts, "data_age_s": round(time.time() - ts, 2) if ts else None, "forming": forming}
+
+    def scanner(self) -> dict[str, Any]:
+        """Beta: live risk scanner across every Delta India perpetual (see sentinel_core.scanner)."""
+        from sentinel_core.scanner import scan
+        out = scan(self.http.all_tickers(), self.cfg)
+        out["as_of"] = time.time()
+        return out
+
     def market_view(self, symbol: str) -> dict[str, Any]:
         self._sym(symbol)
         t = self.http.ticker(symbol)

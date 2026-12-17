@@ -11,8 +11,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 report = {"console_errors": [], "steps": []}
 
 def journey(page, tag):
-    page.goto(BASE, wait_until="networkidle")
-    page.wait_for_selector(".label-card", timeout=60000)
+    page.goto(BASE + "/#/guard", wait_until="networkidle")
     page.wait_for_selector(".verdict", timeout=60000)
     first = page.inner_text(".vbadge")
     report["steps"].append({tag: "initial verdict " + first.strip()})
@@ -45,15 +44,23 @@ def journey(page, tag):
     page.click("#chaosBtn"); page.wait_for_timeout(2500)
     report["steps"].append({tag: "chaos: " + page.inner_text(".vbadge").strip()})
     # protect
+    page.goto(BASE + "/#/protect"); page.wait_for_timeout(500)
     page.click("#protectBtn"); page.wait_for_selector("#protectBox .verdict", timeout=30000)
     report["steps"].append({tag: "protect: " + page.inner_text("#protectBox .vbadge").strip()})
     # value tabs
-    page.wait_for_selector("#valueKpis .kpi", timeout=60000)
+    page.goto(BASE + "/#/value"); page.wait_for_selector("#valueKpis .kpi", timeout=60000)
     page.click("#tab-replay"); page.wait_for_selector("#savedBox .kpi", timeout=60000)
     report["steps"].append({tag: "saved you: " + page.inner_text("#savedBox .kpi >> nth=0").replace("\n", " ")})
     page.click("#tab-radar"); page.wait_for_selector("#radarBox .kpi", timeout=90000)
     report["steps"].append({tag: "radar: " + page.inner_text("#radarBox .stack").replace("\n", " ")})
     page.click("#tab-cohort")
+    # contract + beta views
+    page.goto(BASE + "/#/contract"); page.wait_for_selector(".label-card", timeout=60000)
+    report["steps"].append({tag: "contract grade: " + page.inner_text(".grade")})
+    page.goto(BASE + "/#/beta"); page.wait_for_selector("#scanTable tbody tr td b", timeout=60000)
+    report["steps"].append({tag: "beta scanner: " + page.inner_text("#scanSum").replace("\n", " ")})
+    page.goto(BASE + "/#/markets"); page.wait_for_function("document.querySelector('#liveDot').classList.contains('on')", timeout=20000)
+    report["steps"].append({tag: "markets live stream on"})
 
 with sync_playwright() as p:
     b = p.chromium.launch()
@@ -68,12 +75,11 @@ with sync_playwright() as p:
                 journey(page, tag)
             else:
                 page.goto(BASE, wait_until="networkidle")
-                page.wait_for_selector(".verdict", timeout=60000)
-                page.wait_for_selector("#valueKpis .kpi", timeout=60000)
-                page.click("#protectBtn"); page.wait_for_selector("#protectBox .verdict", timeout=30000)
+                page.wait_for_selector(".ticker-item", timeout=60000)
             page.wait_for_timeout(800)
             page.screenshot(path=str(OUT / f"{tag}-full.png"), full_page=True)
             page.evaluate("window.scrollTo(0,0)"); page.screenshot(path=str(OUT / f"{tag}-top.png"))
+            page.goto(BASE + "/#/guard"); page.wait_for_selector(".verdict", timeout=60000); page.wait_for_timeout(800)
             page.locator("#s3").screenshot(path=str(OUT / f"{tag}-decision.png"))
             ctx.close()
     b.close()

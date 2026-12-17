@@ -845,6 +845,29 @@
         ]
       }
     },
+    "/api/v1/beta/scanner": {
+      "get": {
+        "operationId": "beta_scanner_api_v1_beta_scanner_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Beta Scanner Api V1 Beta Scanner Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Beta Scanner",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
     "/api/v1/chaos": {
       "post": {
         "operationId": "chaos_api_v1_chaos_post",
@@ -1592,6 +1615,54 @@
           }
         },
         "summary": "Protect",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/quote/{symbol}": {
+      "get": {
+        "operationId": "quote_api_v1_quote__symbol__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "enum": [
+                "BTCUSD",
+                "ETHUSD"
+              ],
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Quote Api V1 Quote  Symbol  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Quote",
         "tags": [
           "sentinel v1"
         ]

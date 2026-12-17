@@ -59,7 +59,7 @@ SECURITY_HEADERS = {
     "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
     "Content-Security-Policy": (
         "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-        "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; "
+        "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' wss://socket.india.delta.exchange; frame-ancestors 'none'; "
         "base-uri 'none'; form-action 'self'"
     ),
 }

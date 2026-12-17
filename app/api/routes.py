@@ -25,6 +25,14 @@ def build_router(svc: SentinelService) -> tuple[APIRouter, APIRouter]:
     def status() -> dict[str, Any]:
         return svc.status()
 
+    @v1.get("/quote/{symbol}")
+    def quote(symbol: Symbol) -> dict[str, Any]:
+        return svc.quote(symbol)
+
+    @v1.get("/beta/scanner")
+    def beta_scanner() -> dict[str, Any]:
+        return svc.scanner()
+
     @v1.get("/tickers")
     def tickers() -> dict[str, Any]:
         return svc.tickers()

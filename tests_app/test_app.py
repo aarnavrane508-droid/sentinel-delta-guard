@@ -313,3 +313,13 @@ def test_all_perpetual_tickers(shared):
     t = c.get("/api/v1/tickers").json()
     assert t["count"] == 2 and [x["symbol"] for x in t["tickers"]] == ["ETHUSD", "BTCUSD"]    # perps only, by volume
     assert all(x["price"] > 0 for x in t["tickers"])
+
+
+def test_quote_and_beta_scanner(shared):
+    c, _, _ = shared
+    q = c.get("/api/v1/quote/BTCUSD").json()
+    assert q["mark_price"] > 0 and q["high_24h"] > q["low_24h"] and q["forming"] is not None
+    assert q["forming"]["time"] % 3600 == 0 and q["forming"]["low"] <= q["forming"]["close"] <= q["forming"]["high"]
+    s = c.get("/api/v1/beta/scanner").json()
+    assert s["count"] == 2 and all(r["safe_leverage"] >= 1 for r in s["rows"]) and s["method"]["volatility"]
+    assert c.get("/api/v1/quote/DOGEUSD").status_code == 422
