@@ -54,10 +54,13 @@ Web UI  ─────▶ /api/v1/*  ────────────┼─
 
 ## Run it locally
 ```bash
-python -m pip install -e core -r requirements.txt
+python -m pip install -e core -r requirements-dev.txt
 cp .env.example .env          # fill in your Delta Demo-account key; .env is gitignored
 python -m uvicorn app.main:app --port 8000      # open http://localhost:8000
 ```
-Without a key, everything except order sending works on live market data. Tests: `python -m pytest`.
+Without a key, everything except order sending works on live market data. Tests: `python -m pytest` · contracts: `python scripts/gen_contracts.py --check` · migrations: `python scripts/migrate.py` · browser journey + screenshots: `python tests_app/e2e_journey.py` · Docker: `docker compose up --build`.
+
+## Documents
+[Architecture](docs/ARCHITECTURE.md) · [Integration into Delta](docs/INTEGRATION.md) · [Why this fits Delta](docs/WHY_DELTA.md) · [Demo script + judge Q&A](docs/DEMO.md) · [Assumptions](docs/ASSUMPTIONS.md) · [Limitations](docs/LIMITATIONS.md) · [Delta API research](docs/RESEARCH.md) · [Design brief](docs/DESIGN.md) · [Deployment plan (not yet executed)](docs/DEPLOYMENT.md) · [Changelog](CHANGELOG.md) · Contracts: [`contracts/`](contracts/)
 
 **Disclaimer:** Sentinel reduces risk; it does not guarantee profit and is not investment advice. Backtests, simulations and testnet orders are labelled as such.

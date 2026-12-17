@@ -1,0 +1,11 @@
+# Changelog
+
+## 1.0.0: Round 2 prototype (2026-12-17)
+- **sentinel_core** (new, framework-free): `decide()` with seven checks and stable reason codes; Trust Ladder modes; kill switch; fail-closed `blocked()`; `assess_position()` (EWMA VaR → reduce-only hedge); `build_contract()` (Health Contract, A–F grade, empirical-Bayes regime edge map, CUSUM drift); walk-forward `replay()`; cohort value model; Risk Radar; ports and in-memory fakes; `PreTradeGuard` hook with timeout; `safety.py` order-approval invariants; versioned, validated `SentinelConfig`.
+- **app**: `/api/v1` with typed Pydantic models and structured errors; hardened Delta client (signing per docs, retries, 429 handling, circuit breaker, caching, reconciliation by `client_order_id`); SQLite audit store with migrations and per-alert intent claims; webhook token + optional HMAC + replay window + rate limit + size cap; security headers; JSON logs, metrics, event sink; optional Claude narrator with rule-based fallback; `.env` support.
+- **UI**: redesigned single-page guided journey (7 steps), light and dark themes, EN/HI/Hinglish receipts, Ask Sentinel, judge controls (volatility slider, scenarios, chaos alert), VaR gauge, survival and replay charts, Risk Radar, activity log, loading/empty/error/offline/stale states, accessibility pass.
+- **Quality**: 46 tests (invariant fuzz, maths, no-look-ahead, latency, golden vectors, fake Delta exchange with signature verification, webhook security, adapter swap); ruff and mypy clean; CI with a core-only job; OpenAPI, JSON Schemas and golden vectors in `contracts/`.
+- **Docs**: README, ARCHITECTURE, INTEGRATION, ASSUMPTIONS, LIMITATIONS, DEPLOYMENT (not executed), DEMO, WHY_DELTA, RESEARCH, DESIGN.
+
+## 0.1.0: Round 1 and first prototype
+- Round 1 deck and proof of concept on Delta data (`deck/`, `sentinel/`); first FastAPI prototype.

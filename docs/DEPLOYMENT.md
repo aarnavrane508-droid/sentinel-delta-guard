@@ -1,0 +1,47 @@
+# Deployment plan
+
+> **STATUS: NOT YET EXECUTED. We deploy afterwards.** Nothing in this file has been run against any cloud account, server, domain, tunnel or DNS. The app has only been run and tested locally.
+
+## Why hosting needs care
+Delta trading keys work only from **whitelisted Indian IP addresses**. The host must have a **static Indian IP**, and that IP must be added to the Delta key's whitelist. Free PaaS hosts (Render, Railway, Fly free tier) have shared or changing non-Indian IPs and will not work for orders.
+
+## Option 1 (recommended): static-IP VPS in India
+1. Create a small VM in Mumbai or Bangalore (e.g. AWS Lightsail Mumbai, or DigitalOcean BLR1; 1 vCPU / 1–2 GB RAM is enough) and attach a **static IP**.
+2. Add that static IP to the Delta key's IP whitelist (demo.delta.exchange → API keys).
+3. Install Docker. Copy `.env` to the server over SSH (never commit it), with `chmod 600 .env`. Set:
+   - `APP_ENV=prod`
+   - `WEBHOOK_TOKEN=$(python -c "import secrets;print(secrets.token_urlsafe(32))")`
+   - `DELTA_ENV=testnet`
+   - `AUTO_EXECUTE=1` only if the demo should auto-send webhook orders
+4. `docker build -t sentinel . && docker run -d --name sentinel --restart unless-stopped --env-file .env -p 127.0.0.1:8000:8000 -v sentinel-data:/data sentinel`
+5. HTTPS: put Caddy (automatic Let's Encrypt) or nginx + certbot in front. Example Caddyfile: `sentinel.example.in { reverse_proxy 127.0.0.1:8000 }`. Open only ports 80/443 in the firewall, plus SSH restricted to your IP.
+6. Point a DNS A record at the static IP.
+7. Migrations: `docker exec sentinel python scripts/migrate.py /data/sentinel.db` (they also run automatically at startup).
+8. Backups: nightly `sqlite3 /data/sentinel.db ".backup /backup/sentinel-$(date +%F).db"`, copied off the box; keep 14 days.
+9. Rollback: tag every image (`sentinel:<git-sha>`). To roll back, `docker stop sentinel && docker run … sentinel:<previous-sha>`. The schema is additive-only, so old images still run.
+10. Secrets: environment only. Rotate the Delta key if the server is ever shared. Never print the env in logs or CI.
+
+## Option 2 (fallback): laptop + Cloudflare Tunnel
+- `cloudflared tunnel --url http://localhost:8000` gives a public HTTPS URL with no open ports.
+- **The laptop's public IP must be whitelisted on the Delta key**, and it changes with the network. **Campus Wi-Fi is not a reliable IP**: it may be shared, NATed, or rotate. Use a phone hotspot with a known IP, and re-check the whitelist on the day.
+- The laptop must stay awake and online.
+
+## Pre-demo checklist
+- [ ] `/health` returns 200 and `/ready` returns `ready: true` (candles warmed for both coins, 8 contracts built)
+- [ ] The UI pill shows "TESTNET orders · LIVE data" and the freshness stamp is under 30 s old
+- [ ] `GET /api/v1/account` shows the wallet, with no IP error
+- [ ] One test order sent from step 4 and visible in the activity log with a Delta order id
+- [ ] One reduce-only hedge sent from step 5
+- [ ] Kill switch tested on, then off again
+- [ ] TradingView alert URL updated with the current `WEBHOOK_TOKEN`; one alert fired end to end
+- [ ] Browser zoom at 100%, dark/light theme chosen, phone tested
+- [ ] Backup plan: screen recording of the full journey in case venue Wi-Fi fails
+
+## Dev vs prod config
+| Setting | dev | prod |
+|---|---|---|
+| `APP_ENV` | dev | prod (requires `WEBHOOK_TOKEN` of 24+ chars) |
+| `WEBHOOK_TOKEN` | random per process if unset | required |
+| `DELTA_ENV` | testnet | testnet (production also needs `ALLOW_PRODUCTION_ORDERS=1`) |
+| `AUTO_EXECUTE` | 0 | 0 or 1 |
+| `CORS_ORIGINS` | unset | unset (same-origin UI) |

@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+*.db*
+data/
+artifacts/
+deck/
+sentinel/
+**/__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache

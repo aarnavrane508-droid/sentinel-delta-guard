@@ -1,0 +1,12 @@
+# Local use only (NOT a deployment). `docker compose up --build`, then open http://localhost:8000
+services:
+  sentinel:
+    build: .
+    env_file: .env            # gitignored; copy from .env.example
+    environment:
+      APP_ENV: dev            # dev allows a random per-process webhook token
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: ["sentinel-data:/data"]
+    restart: unless-stopped
+volumes:
+  sentinel-data:
