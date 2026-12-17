@@ -284,7 +284,7 @@ function renderDecision(d) {
             <span class="st ${esc(c.status)}" aria-label="${esc(c.status)}">${ST[c.status] || "?"}</span>
             <div><div class="nm">${esc(c.name)}</div><div class="sm">${esc(c.summary)}</div>
               ${c.detail ? `<div class="dt">${esc(c.detail)}</div>` : ""}<div class="code">${esc(c.reason_code)} · rule: ${esc(c.rule)}</div></div>
-            <span class="ef">${esc(c.effect || (c.status === "pass" ? "ok" : ""))}</span></li>`).join("")}
+            <span class="ef${c.effect ? "" : " ok-tag"}">${esc(c.effect || (c.status === "pass" ? "ok" : "—"))}</span></li>`).join("")}
         </ol>
       </div>
       <div>
@@ -395,8 +395,8 @@ function renderProtect(p) {
       </div><p class="why">${p.is_replay ? '<span class="sim-tag">replay</span> ' : ""}${esc(p.position_source)} · ${esc(p.regime.label)} · σ ${fmt(p.sigma_daily * 100, 2)}%/day${p.liq_distance_sigmas !== null ? " · liquidation " + fmt(p.liq_distance_sigmas, 1) + " σ away" : ""}</p></div>
     </div>
     <div class="gauge" role="img" aria-label="95% VaR ${usd(p.var95_usd)} versus budget ${usd(p.risk_budget_usd)}">
-      <div class="gauge-bar"><i class="${p.var95_usd > p.risk_budget_usd ? "over" : ""}" style="width:${(p.var95_usd / max) * 100}%"></i><em style="left:${(p.risk_budget_usd / max) * 100}%" title="budget"></em></div>
-      <div class="gauge-legend"><span>95% VaR over ${p.horizon_hours}h: <b>${usd(p.var95_usd, 2)}</b></span><span>budget ${usd(p.risk_budget_usd, 2)} ▮</span></div>
+      <div class="gauge-bar"><i class="${p.var95_usd > p.risk_budget_usd ? "over" : ""}" style="width:${(p.var95_usd / max) * 100}%"></i><em style="left:${(p.risk_budget_usd / max) * 100}%" data-label="budget ${usd(p.risk_budget_usd, 0)}"></em></div>
+      <div class="gauge-legend"><span>95% VaR over ${p.horizon_hours}h: <b>${usd(p.var95_usd, 2)}</b></span><span>${p.var95_usd > p.risk_budget_usd ? "over budget by " + usd(p.var95_usd - p.risk_budget_usd, 0) : "within budget"}</span></div>
     </div>
     <p class="receipt" style="margin-top:12px" ${state.lang === "hi" ? 'lang="hi"' : ""}>${esc(p.receipts[state.lang])}</p>
     ${p.hedge && !p.is_replay ? `<div class="actions"><button type="button" class="btn hedge" id="hedgeBtn">Send reduce-only ${esc(p.hedge.side)} ${p.hedge.size}</button>
@@ -434,7 +434,7 @@ async function loadValue() {
   try {
     const r = await api("/api/v1/value", body);
     const b = r.base, h = r.harsh;
-    const kpi = (k, w, g, d, weak) => `<div class="kpi${weak ? " weak" : ""}"><div class="k">${k}</div><div class="v">${g}<span class="was">vs ${w}</span></div><div class="d ${d && d.startsWith("−") ? "down" : "up"}">${d || ""}</div></div>`;
+    const kpi = (k, w, g, d, weak) => `<div class="kpi${weak ? " weak" : ""}"><div class="k">${k}</div><div class="v">${g}${w ? `<span class="was">vs ${w}</span>` : ""}</div><div class="d ${d && d.startsWith("−") ? "down" : "up"}">${d || ""}</div></div>`;
     const sgn = (x, s = "") => x === null ? "—" : (x >= 0 ? "+" : "−") + fmt(Math.abs(x), 1) + s;
     $("#valueKpis").innerHTML =
       kpi("90-day survival", b.without.survival_90d_pct + "%", b.with.survival_90d_pct + "%", sgn(b.change.survival_pts, " pts")) +
@@ -450,7 +450,7 @@ async function loadValue() {
   } catch (e) { $("#valueKpis").innerHTML = errBox(e, "Value model failed"); }
 }
 function chartDefaults() {
-  Chart.defaults.font.family = css("--mono") ? "IBM Plex Mono, monospace" : "monospace";
+  Chart.defaults.font.family = "IBM Plex Mono, ui-monospace, Consolas, monospace";
   Chart.defaults.font.size = 12;
   Chart.defaults.color = css("--muted");
   Chart.defaults.borderColor = css("--line");
@@ -465,7 +465,7 @@ function drawSurvival(b) {
   state.charts.surv = new Chart($("#survivalChart"), { type: "line", data, options: { responsive: true, maintainAspectRatio: false, animation: false,
     interaction: { mode: "index", intersect: false },
     plugins: { legend: { position: "top", align: "end", labels: { boxWidth: 14, boxHeight: 2 } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.parsed.y}% still trading` } },
-      title: { display: true, text: "Share of bot users still trading", align: "start", color: css("--text"), font: { family: "IBM Plex Sans", size: 13, weight: "600" } } },
+      title: { display: true, text: "Share of bot users still trading", align: "start", color: css("--text"), font: { family: "IBM Plex Sans, system-ui, sans-serif", size: 13, weight: "600" } } },
     scales: { y: { min: 0, max: 100, ticks: { callback: (v) => v + "%" } }, x: { ticks: { maxTicksLimit: 7 }, grid: { display: false } } } } });
 }
 
@@ -496,7 +496,7 @@ function drawReplay(r) {
   state.charts.rep = new Chart($("#replayChart"), { type: "line", data, options: { responsive: true, maintainAspectRatio: false, animation: false,
     interaction: { mode: "index", intersect: false },
     plugins: { legend: { position: "top", align: "end", labels: { boxWidth: 14, boxHeight: 2 } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${usd(c.parsed.y)}` } },
-      title: { display: true, text: "Cumulative P&L, walk-forward (backtest, simulated)", align: "start", color: css("--text"), font: { family: "IBM Plex Sans", size: 13, weight: "600" } } },
+      title: { display: true, text: "Cumulative P&L, walk-forward (backtest, simulated)", align: "start", color: css("--text"), font: { family: "IBM Plex Sans, system-ui, sans-serif", size: 13, weight: "600" } } },
     scales: { y: { ticks: { callback: (v) => usd(v) } }, x: { ticks: { maxTicksLimit: 6 }, grid: { display: false } } } } });
 }
 
