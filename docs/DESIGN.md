@@ -32,3 +32,11 @@ References: *Matrices — graphs* (Fabian Barszcz for tonik, Dribbble) for the d
 - **Charts:** dark tooltip with square markers, solid square legend at bottom-left, soft gradient fills. "With vs without Sentinel" charts shade the **gap between the lines** (green where Sentinel is ahead, red where behind), so the band itself is the effect.
 - **Tables:** dense data grid, 11.5 px grey headers, hover rows, journal summary as a single grey summary row (Matrices "Count / Sum" style).
 - **Accent:** violet `#5B57D9` (dark `#8E8AF5`) only for navigation and active states; verdict colours unchanged.
+
+## v3: iOS Stocks, dark-first (17 Dec 2026)
+Reference: *iOS Stocks Redesign* (Dylan Chasse, Dribbble). Dark is now the default theme; the theme button switches to light.
+- **Apple system palette:** black canvas, `#1C1C1E` sheets, `#2C2C2E` fills, 0.5 px `#38383A` separators, grey `#8E8E93` secondary labels. Green `#30D158`, red `#FF453A`, orange `#FF9F0A` and blue `#0A84FF` are the only colours, each carrying meaning. Light mode uses the iOS light equivalents.
+- **Type:** SF on Apple devices, Inter elsewhere. Numbers use tabular figures instead of monospace. IBM Plex Mono is kept only for ids and reason codes; the wordmark stays IBM Plex Sans. Large titles are 22 px bold, with 34 px for the quote symbol and 36 px for the price.
+- **Calmer by subtraction:** no card borders or section numbers; sheets instead of boxes; tables and checks as hairline iOS lists; the USP bar is one quiet line; each check's rule and code move to a hover tooltip (still in Audit details); passing checks show a muted "ok".
+- **Controls:** iOS segmented control (translucent track, raised selected segment), filled rounded inputs, 12 px-radius buttons, the system-blue accent, and a red kill-switch label.
+- **Charts:** a 2 px line with a gradient fading to black, dotted hairline grid, one axis label per day, and an iOS tooltip (`#2C2C2E`, 10 px radius).

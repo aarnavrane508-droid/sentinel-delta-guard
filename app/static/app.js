@@ -157,20 +157,23 @@ function drawMini(candles) {
   const el = $("#miniChart");
   if (!window.LightweightCharts || !candles.length) return;
   const upTrend = candles[candles.length - 1].close >= candles[0].close;
-  const col = upTrend ? "#1E9E57" : "#D8433C";
+  const col = upTrend ? hexOf("--allow") : hexOf("--block");
   if (!state.charts.mini) {
     state.charts.mini = LightweightCharts.createChart(el, { height: el.clientHeight || 132,
-      layout: { background: { color: "transparent" }, textColor: css("--muted"), attributionLogo: false, fontFamily: "IBM Plex Mono" },
-      grid: { vertLines: { visible: false }, horzLines: { color: css("--line") } }, rightPriceScale: { visible: true, borderVisible: false },
-      timeScale: { visible: true, borderVisible: false, timeVisible: false }, crosshair: { vertLine: { color: css("--line-strong") }, horzLine: { visible: false } },
+      layout: { background: { color: "transparent" }, textColor: css("--muted"), attributionLogo: false,
+        fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif", fontSize: 11 },
+      grid: { vertLines: { visible: false }, horzLines: { color: css("--line"), style: 1 } }, rightPriceScale: { visible: true, borderVisible: false },
+      timeScale: { visible: true, borderVisible: false, timeVisible: false,
+        // one label per day ("Dec 17"), none for intraday ticks: no repeated day numbers
+        tickMarkFormatter: (t) => { const d = new Date(t * 1000); return d.getUTCHours() === 0 ? d.toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" }) : ""; } }, crosshair: { vertLine: { color: css("--line-strong") }, horzLine: { visible: false } },
       handleScroll: false, handleScale: false });
     const opts = { lineWidth: 2, priceLineVisible: false, lastValueVisible: true };
     state.charts.miniSeries = state.charts.mini.addSeries ? state.charts.mini.addSeries(LightweightCharts.AreaSeries, opts) : state.charts.mini.addAreaSeries(opts);
     new ResizeObserver(() => state.charts.mini.applyOptions({ width: el.clientWidth })).observe(el);
   }
-  state.charts.mini.applyOptions({ layout: { textColor: css("--muted") }, grid: { horzLines: { color: css("--line") } } });
+  state.charts.mini.applyOptions({ layout: { textColor: css("--muted") }, grid: { horzLines: { color: css("--line"), style: 1 } } });
   const last = candles[candles.length - 1].close;
-  state.charts.miniSeries.applyOptions({ lineColor: col, topColor: col + "40", bottomColor: col + "00",
+  state.charts.miniSeries.applyOptions({ lineColor: col, lineWidth: 2, topColor: col + "55", bottomColor: col + "00",
     priceFormat: { type: "price", precision: last < 100 ? 3 : (last < 10000 ? 2 : 0), minMove: last < 100 ? 0.001 : (last < 10000 ? 0.01 : 1) } });
   state.charts.miniSeries.setData(candles.map((c) => ({ time: c.time, value: c.close })));
   state.charts.mini.timeScale().fitContent();
@@ -311,7 +314,8 @@ function drawDepth(d) {
       scales: { x: { type: "linear", ticks: { maxTicksLimit: 5, callback: (v) => fmt(v, 0) } },
         y: { type: "logarithmic", min: 1, title: { display: true, text: "contracts (log)" }, ticks: { callback: (v) => [1, 10, 100, 1000, 10000, 100000, 1000000].includes(v) ? v.toLocaleString() : "" } } } } });
   const visible = side === "buy" ? ca : cb;
-  $("#depthNote").textContent = `This order is ${fmt(req / visible * 100, req / visible < 0.01 ? 3 : 1)}% of the ${visible.toLocaleString()} contracts visible on the ${side === "buy" ? "ask" : "bid"} side (top 25 levels).`;
+  const share = req / visible * 100;
+  $("#depthNote").textContent = `This order is ${share < 0.001 ? "< 0.001" : fmt(share, share < 1 ? 3 : 1)}% of the ${visible.toLocaleString()} contracts visible on the ${side === "buy" ? "ask" : "bid"} side (top 25 levels).`;
   el.closest(".depth").hidden = false;
 }
 
@@ -389,7 +393,7 @@ function renderDecision(d) {
     <div class="dec-grid">
       <div>
         <ol class="checks" aria-label="Seven pre-trade checks">
-          ${d.checks.map((c) => `<li>
+          ${d.checks.map((c) => `<li title="${esc(c.reason_code)} · rule: ${esc(c.rule)}">
             <span class="st ${esc(c.status)}" aria-label="${esc(c.status)}">${ST[c.status] || "?"}</span>
             <div><div class="nm">${esc(c.name)}</div><div class="sm">${esc(c.summary)}</div>
               ${c.detail ? `<div class="dt">${esc(c.detail)}</div>` : ""}<div class="code">${esc(c.reason_code)} · rule: ${esc(c.rule)}</div></div>
@@ -563,14 +567,17 @@ async function loadValue() {
   } catch (e) { $("#valueKpis").innerHTML = errBox(e, "Value model failed"); }
 }
 function chartDefaults() {
-  Chart.defaults.font.family = "IBM Plex Mono, ui-monospace, Consolas, monospace";
+  Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif";
   Chart.defaults.font.size = 11.5;
+  Chart.defaults.scale.border.display = false;
+  Chart.defaults.scale.border.dash = [2, 4];
+  Chart.defaults.scale.grid.color = css("--line");
   Chart.defaults.color = css("--muted");
   Chart.defaults.borderColor = css("--line");
   const tt = Chart.defaults.plugins.tooltip;
-  Object.assign(tt, { backgroundColor: "#111113", titleColor: "#F4F4F5", bodyColor: "#D4D4D8", borderColor: "#2A2A2E", borderWidth: 1,
-    padding: 10, cornerRadius: 7, usePointStyle: true, boxWidth: 8, boxHeight: 8, boxPadding: 4,
-    titleFont: { family: "IBM Plex Sans", size: 12, weight: "600" }, bodyFont: { family: "IBM Plex Mono", size: 11.5 } });
+  Object.assign(tt, { backgroundColor: "#2C2C2E", titleColor: "#FFFFFF", bodyColor: "#EBEBF5", borderColor: "transparent", borderWidth: 0,
+    padding: 12, cornerRadius: 10, usePointStyle: true, boxWidth: 8, boxHeight: 8, boxPadding: 5,
+    titleFont: { size: 12.5, weight: "600" }, bodyFont: { size: 12 } });
   Object.assign(Chart.defaults.plugins.legend.labels, { usePointStyle: true, pointStyle: "rect", boxWidth: 8, boxHeight: 8, padding: 14 });
   if (!state.legendPatched) {           // solid square markers even when a dataset's fill is a gradient
     const orig = Chart.defaults.plugins.legend.labels.generateLabels;
@@ -934,8 +941,7 @@ function rerenderCharts() {
   if (state.decision) renderDecision(state.decision);
   loadValue();
   if (!$("#pane-replay").hidden) loadReplay();
-  if (state.charts.miniSeries) state.charts.miniSeries.applyOptions({ lineColor: css("--ink") });
-  if (state.charts.mini) state.charts.mini.applyOptions({ layout: { textColor: css("--muted") } });
+  if (state.market) drawMini(state.market.candles);          // recolour with the new theme's green / red
 }
 
 function init() {

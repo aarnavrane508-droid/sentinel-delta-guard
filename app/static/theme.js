@@ -2,7 +2,7 @@
 (function () {
   try {
     var t = localStorage.getItem("sentinel-theme");
-    if (!t) t = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    if (!t) t = "dark";   // Sentinel is designed dark-first (iOS Stocks style); the theme button switches to light
     document.documentElement.setAttribute("data-theme", t);
   } catch (e) { /* storage blocked: keep default */ }
 })();
