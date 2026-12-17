@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 (2026-12-17)
+- **Views:** the top bar switches between Markets · Trade · Guard · Contract · Protect · Value · Activity · Beta (hash routing; deep links such as `#s3` open the right view).
+- **Live market:** candlesticks by default with a Candles / Line / Bars switch. The browser streams Delta's public WebSocket (`all_trades`, about 1–2 updates a second, verified), so the last-traded price and the forming hourly candle update on every real trade. Falls back to `GET /api/v1/quote/{symbol}` every second.
+- **Market overview:** real 24h high/low, volume, open interest and last trade, plus top gainers and losers among liquid perps.
+- **Beta mode, Live Risk Scanner** (`GET /api/v1/beta/scanner`, `sentinel_core/scanner.py`): every Delta perpetual, with Parkinson volatility from the 24h range, safe leverage (the guard's 3-σ liquidation rule), annualised funding, live spread and tier. Searchable, filterable and sortable.
+- Wider fluid layout (up to 1680 px, gutters scale with the viewport).
+
 ## 1.4.0 (2026-12-17)
 - **UI v4 redesign:** a single new stylesheet (it replaces three stacked layers), top navigation instead of the sidebar, an Apple-style hero, balanced grids, progressive disclosure, dark-first.
 - **Live ticker** of all 250 Delta India perpetuals (`GET /api/v1/tickers`), refreshed every 5 s.

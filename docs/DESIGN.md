@@ -41,6 +41,12 @@ Reference: *iOS Stocks Redesign* (Dylan Chasse, Dribbble). Dark is now the defau
 - **Controls:** iOS segmented control (translucent track, raised selected segment), filled rounded inputs, 12 px-radius buttons, the system-blue accent, and a red kill-switch label.
 - **Charts:** a 2 px line with a gradient fading to black, dotted hairline grid, one axis label per day, and an iOS tooltip (`#2C2C2E`, 10 px radius).
 
+## v5: views, live candles, Beta (17 Dec 2026)
+- The top bar now **switches views** instead of scrolling one long page: Markets (live chart and overview), Trade, Guard (alert → receipt → order), Contract, Protect, Value, Activity, Beta.
+- **Markets:** candlesticks by default, plus line and bars; a green "Live" indicator while the WebSocket streams; a 24h stats strip; top gainers and losers.
+- **Beta:** the Live Risk Scanner table (summary row, search, tier filter, sortable columns, leverage bars, tier pills, method disclosure).
+- Fluid width up to 1680 px; the side margins shrink as the screen grows (176 px each side at 1920).
+
 ## v4: ground-up redesign (17 Dec 2026)
 The three stacked style layers were replaced by **one** stylesheet: one token set (apple.com dark and light palettes), one type scale (SF / Inter, tabular numbers), one 8-pt spacing scale and one component vocabulary.
 - **Top navigation** replaces the sidebar: a 52 px translucent bar with the logo, centred section links (Trade · Contract · Alert · Receipt · Order · Protect · Value · Activity), language, theme and kill switch.

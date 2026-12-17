@@ -27,6 +27,10 @@ Sentinel sits between the alert and the order. For every alert it checks **live 
 
 **Trade desk.** Buy/Sell market or limit orders with optional stop-loss/take-profit, quick size chips with live notional, and Sentinel's verdict previewed as you type; positions with Close and Protect, open orders with Cancel, and recent fills with Delta order ids. Every order is placed through **your Delta API key**, so it appears on the Delta portal with the same id. The engine is position-aware: an alert that flips you closes first (reduce-only, always allowed) and only the new exposure is guarded.
 
+**Beta mode: Live Risk Scanner.** Exchange-wide pre-trade risk for all 250 Delta perpetuals: today's volatility from the real 24h range (Parkinson 1980), the **safe leverage** under the guard's own "liquidation ≥ 3 daily moves away" rule, annualised funding, live spread and a calm / elevated / extreme / thin tier.
+
+**Live market view.** Candlesticks (or line / bars) streamed from Delta's public WebSocket: the last-traded price and the forming candle update on every real trade.
+
 **Hard invariants**, enforced at the lowest layer that can send an order and covered by tests: (a) never send more than requested; (b) hedges are always reduce-only; (c) a BLOCK is never sent automatically: bots can never send it, and only a person's explicit, logged override (typed acknowledgement, 5 per hour, never for duplicate/stale alerts, missing data, kill switch or fat-finger prices) can; (d) one alert never creates two orders, overrides included.
 
 **Structured reasons and override.** Every decision carries a structured explanation: verdict, the main reason, each failed check with its value vs limit and effect, concrete fixes ("To get ALLOW"), and the checks that passed. These are computed deterministically, not written by the LLM. A rejected or resized trade can be overridden only after a security notice listing the specific risks; overrides are logged and their P&L is tracked. **Everything stays on our platform**: the trade journal shows every sent, overridden and blocked trade with Delta order ids, fills and live P&L, with no redirect to Delta.

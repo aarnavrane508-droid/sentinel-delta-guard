@@ -36,5 +36,15 @@ Every threshold lives in `core/sentinel_core/config.py` (`SentinelConfig`, versi
 
 Brief sanity reference (never hard-coded): survival 55% → 79%, lifetime 2.2 → 4.8 quarters, first-quarter volume about −17%, lifetime fees +77%. **What the model currently produces** at defaults on live Delta history (17 Dec 2026): survival 59.7% → 76.9%, lifetime 2.5 → 4.3 quarters, first-quarter volume −19.5%, lifetime fees per user $169 → $237 (+40.5%); at a 30% quit threshold, only +5.7%. These are lower than the brief's reference and we report them as computed.
 
+## Beta: Live Risk Scanner
+| Assumption | Value | Notes |
+|---|---|---|
+| Daily volatility | Parkinson σ = ln(H/L) / √(4 ln 2) from Delta's 24h **mark** high/low | single-day estimate; noisy; crypto trades 24/7 so gap bias is small |
+| Safe leverage | ⌊1 / (3σ + mm)⌋, capped at 100× | mm = 0.5% assumed for every product (real maintenance margins vary per product) |
+| Tiers | calm σ < 2%, elevated < 5%, extreme ≥ 5%; thin if spread > 25 bps or 24h volume < $50k | |
+| Funding | Delta `funding_rate` (% per 8 h) × 3 × 365 | inferred units (see RESEARCH.md) |
+
+The guard's own liquidation check uses 7-day hourly volatility, so its safe leverage for BTC can differ from the scanner's 24h-range figure; both are labelled.
+
 ## Risk Radar (simulated population)
 Equity log-uniform $200–20,000; leverage drawn from {2, 3, 5, 5, 10, 10, 10, 20, 20, 25, 50, 100}; size 20–100% of equity × leverage; 70% of orders follow the strategy's current signal; daily seed. Market data and engine are real; the population is not.
