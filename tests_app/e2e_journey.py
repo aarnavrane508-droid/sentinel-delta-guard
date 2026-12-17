@@ -1,6 +1,7 @@
 """Drive the full journey in headless Chromium and capture screenshots (desktop + mobile, both themes).
 Usage: python tests/e2e_journey.py [base_url]   (server must be running)"""
-import sys, json
+import sys
+import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
+from typing import Any
 
 from . import stats
 from .config import DEFAULT_CONFIG, SentinelConfig
@@ -31,7 +32,7 @@ def assess_position(position: Position, market: MarketSnapshot, hourly_returns: 
         d = abs(market.price - position.liquidation_price) / market.price
         liq_sig = round(d / (sig_h * math.sqrt(position.horizon_hours)), 2)
 
-    base = dict(account_id=position.account_id, symbol=position.symbol, position_size=size,
+    base: dict[str, Any] = dict(account_id=position.account_id, symbol=position.symbol, position_size=size,
                 notional_usd=round(notional, 2), sigma_hourly=sig_h, sigma_daily=sig_h * math.sqrt(24),
                 var95_usd=round(v, 2), horizon_hours=position.horizon_hours,
                 risk_budget_usd=position.risk_budget_usd, liq_distance_sigmas=liq_sig)

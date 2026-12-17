@@ -1,0 +1,7 @@
+-r requirements.txt
+pytest>=7.4
+ruff>=0.5
+mypy>=1.10
+pip-audit>=2.7
+playwright>=1.45
+pre-commit>=3.5

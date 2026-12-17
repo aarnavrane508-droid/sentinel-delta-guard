@@ -1,0 +1,30 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  core-only:
+    # Proves sentinel_core is portable: installs ONLY the core package (numpy + pandas), no web framework,
+    # no database, no network.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install ./core pytest
+      - run: python -c "import sentinel_core, sys; assert 'fastapi' not in sys.modules and 'httpx' not in sys.modules"
+      - run: pytest core/tests -p no:cacheprovider -q
+  app:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: { python-version: ["3.10", "3.12"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python-version }}" }
+      - run: pip install -e ./core -r requirements-dev.txt
+      - run: ruff check .
+      - run: mypy core/sentinel_core --ignore-missing-imports
+      - run: python scripts/gen_contracts.py --check
+      - run: pytest -q
+      - run: pip-audit -r requirements.txt || true

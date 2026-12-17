@@ -281,7 +281,7 @@ class SentinelService:
         pid = "p_" + uuid.uuid4().hex[:16]
         out = to_dict(plan)
         out.update(plan_id=pid, position_source=source, is_replay=replay_time is not None, price=snap.price,
-                   regime=to_dict(snap.regime), receipts={l: protection_receipt(plan, l) for l in ("en", "hi", "hinglish")})
+                   regime=to_dict(snap.regime), receipts={lg: protection_receipt(plan, lg) for lg in ("en", "hi", "hinglish")})
         self.store.save_protection(pid, out, {"position": to_dict(pos), "market": to_dict(snap),
                                               "config": self.cfg.to_dict(), "returns_n": len(rets)})
         if plan.action == "HEDGE":
@@ -360,7 +360,7 @@ class SentinelService:
                  "regime": d.regime.label, "binding_check": d.binding_check, "reason_codes": d.reason_codes,
                  "checks": [{"id": c.id, "name": c.name, "status": c.status, "summary": c.summary, "detail": c.detail,
                              "numbers": c.numbers} for c in d.checks],
-                 "receipt": d.receipt, "receipts": {l: receipt(d, l) for l in ("en", "hi", "hinglish")}}
+                 "receipt": d.receipt, "receipts": {lg: receipt(d, lg) for lg in ("en", "hi", "hinglish")}}
         text, src = self.explainer.explain(to_dict(facts), lang, question)
         return {"text": text, "source": src, "lang": lang}
 

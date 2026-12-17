@@ -1,0 +1,55 @@
+{
+  "$defs": {
+    "Alert": {
+      "additionalProperties": false,
+      "properties": {
+        "account_id": {
+          "type": "string"
+        },
+        "alert_id": {
+          "type": "string"
+        },
+        "leverage": {
+          "type": "integer"
+        },
+        "received_time": {
+          "type": "number"
+        },
+        "side": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        },
+        "strategy": {
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "trigger_time": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "alert_id",
+        "account_id",
+        "symbol",
+        "side",
+        "size",
+        "leverage",
+        "strategy",
+        "trigger_time",
+        "received_time"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://sentinel.example/schemas/Alert.schema.json",
+  "$ref": "#/$defs/Alert",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Alert"
+}

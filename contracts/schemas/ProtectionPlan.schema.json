@@ -1,0 +1,119 @@
+{
+  "$defs": {
+    "OrderLeg": {
+      "additionalProperties": false,
+      "properties": {
+        "leverage": {
+          "type": "integer"
+        },
+        "notional_usd": {
+          "type": "number"
+        },
+        "reduce_only": {
+          "type": "boolean"
+        },
+        "side": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "side",
+        "size",
+        "leverage",
+        "notional_usd"
+      ],
+      "type": "object"
+    },
+    "ProtectionPlan": {
+      "additionalProperties": false,
+      "properties": {
+        "account_id": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "hedge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OrderLeg"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "horizon_hours": {
+          "type": "number"
+        },
+        "liq_distance_sigmas": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "notional_usd": {
+          "type": "number"
+        },
+        "position_size": {
+          "type": "integer"
+        },
+        "reason_codes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "receipt": {
+          "type": "string"
+        },
+        "remaining_size": {
+          "type": "integer"
+        },
+        "risk_budget_usd": {
+          "type": "number"
+        },
+        "sigma_daily": {
+          "type": "number"
+        },
+        "sigma_hourly": {
+          "type": "number"
+        },
+        "symbol": {
+          "type": "string"
+        },
+        "var95_usd": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "account_id",
+        "symbol",
+        "action",
+        "position_size",
+        "notional_usd",
+        "sigma_hourly",
+        "sigma_daily",
+        "var95_usd",
+        "horizon_hours",
+        "risk_budget_usd",
+        "hedge",
+        "remaining_size",
+        "reason_codes",
+        "receipt"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://sentinel.example/schemas/ProtectionPlan.schema.json",
+  "$ref": "#/$defs/ProtectionPlan",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProtectionPlan"
+}

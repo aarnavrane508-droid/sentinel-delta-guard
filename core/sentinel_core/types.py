@@ -22,7 +22,7 @@ class Action(str, enum.Enum):
 
 
 class Status(str, enum.Enum):
-    PASS = "pass"
+    PASS = "pass"  # noqa: S105 - check status, not a password
     WARN = "warn"
     FAIL = "fail"
     INFO = "info"

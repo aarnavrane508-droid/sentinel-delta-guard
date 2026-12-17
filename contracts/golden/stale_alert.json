@@ -1,0 +1,940 @@
+{
+  "expected": {
+    "action": "BLOCK",
+    "approved_leverage": 5,
+    "approved_size": 0,
+    "computed_action": "BLOCK",
+    "reason_codes": [
+      "ALERT_STALE"
+    ]
+  },
+  "input": {
+    "account": {
+      "account_id": "acct",
+      "equity_usd": 10000.0,
+      "max_slippage_bps": 10.0,
+      "open_position_contracts": 0,
+      "recent_alert_ids": [],
+      "risk_pct": 2.0
+    },
+    "alert": {
+      "account_id": "acct",
+      "alert_id": "g-stale_alert",
+      "leverage": 5,
+      "received_time": 1800000000.0,
+      "side": "buy",
+      "size": 5,
+      "source": "web",
+      "strategy": "ema_21_55",
+      "symbol": "BTCUSD",
+      "trigger_time": 1799999400.0
+    },
+    "market": {
+      "book": {
+        "asks": [
+          {
+            "price": 50000.5,
+            "size": 500
+          },
+          {
+            "price": 50001.5,
+            "size": 500
+          },
+          {
+            "price": 50002.5,
+            "size": 500
+          },
+          {
+            "price": 50003.5,
+            "size": 500
+          },
+          {
+            "price": 50004.5,
+            "size": 500
+          },
+          {
+            "price": 50005.5,
+            "size": 500
+          },
+          {
+            "price": 50006.5,
+            "size": 500
+          },
+          {
+            "price": 50007.5,
+            "size": 500
+          },
+          {
+            "price": 50008.5,
+            "size": 500
+          },
+          {
+            "price": 50009.5,
+            "size": 500
+          },
+          {
+            "price": 50010.5,
+            "size": 500
+          },
+          {
+            "price": 50011.5,
+            "size": 500
+          },
+          {
+            "price": 50012.5,
+            "size": 500
+          },
+          {
+            "price": 50013.5,
+            "size": 500
+          },
+          {
+            "price": 50014.5,
+            "size": 500
+          },
+          {
+            "price": 50015.5,
+            "size": 500
+          },
+          {
+            "price": 50016.5,
+            "size": 500
+          },
+          {
+            "price": 50017.5,
+            "size": 500
+          },
+          {
+            "price": 50018.5,
+            "size": 500
+          },
+          {
+            "price": 50019.5,
+            "size": 500
+          },
+          {
+            "price": 50020.5,
+            "size": 500
+          },
+          {
+            "price": 50021.5,
+            "size": 500
+          },
+          {
+            "price": 50022.5,
+            "size": 500
+          },
+          {
+            "price": 50023.5,
+            "size": 500
+          },
+          {
+            "price": 50024.5,
+            "size": 500
+          },
+          {
+            "price": 50025.5,
+            "size": 500
+          },
+          {
+            "price": 50026.5,
+            "size": 500
+          },
+          {
+            "price": 50027.5,
+            "size": 500
+          },
+          {
+            "price": 50028.5,
+            "size": 500
+          },
+          {
+            "price": 50029.5,
+            "size": 500
+          },
+          {
+            "price": 50030.5,
+            "size": 500
+          },
+          {
+            "price": 50031.5,
+            "size": 500
+          },
+          {
+            "price": 50032.5,
+            "size": 500
+          },
+          {
+            "price": 50033.5,
+            "size": 500
+          },
+          {
+            "price": 50034.5,
+            "size": 500
+          },
+          {
+            "price": 50035.5,
+            "size": 500
+          },
+          {
+            "price": 50036.5,
+            "size": 500
+          },
+          {
+            "price": 50037.5,
+            "size": 500
+          },
+          {
+            "price": 50038.5,
+            "size": 500
+          },
+          {
+            "price": 50039.5,
+            "size": 500
+          }
+        ],
+        "bids": [
+          {
+            "price": 49999.5,
+            "size": 500
+          },
+          {
+            "price": 49998.5,
+            "size": 500
+          },
+          {
+            "price": 49997.5,
+            "size": 500
+          },
+          {
+            "price": 49996.5,
+            "size": 500
+          },
+          {
+            "price": 49995.5,
+            "size": 500
+          },
+          {
+            "price": 49994.5,
+            "size": 500
+          },
+          {
+            "price": 49993.5,
+            "size": 500
+          },
+          {
+            "price": 49992.5,
+            "size": 500
+          },
+          {
+            "price": 49991.5,
+            "size": 500
+          },
+          {
+            "price": 49990.5,
+            "size": 500
+          },
+          {
+            "price": 49989.5,
+            "size": 500
+          },
+          {
+            "price": 49988.5,
+            "size": 500
+          },
+          {
+            "price": 49987.5,
+            "size": 500
+          },
+          {
+            "price": 49986.5,
+            "size": 500
+          },
+          {
+            "price": 49985.5,
+            "size": 500
+          },
+          {
+            "price": 49984.5,
+            "size": 500
+          },
+          {
+            "price": 49983.5,
+            "size": 500
+          },
+          {
+            "price": 49982.5,
+            "size": 500
+          },
+          {
+            "price": 49981.5,
+            "size": 500
+          },
+          {
+            "price": 49980.5,
+            "size": 500
+          },
+          {
+            "price": 49979.5,
+            "size": 500
+          },
+          {
+            "price": 49978.5,
+            "size": 500
+          },
+          {
+            "price": 49977.5,
+            "size": 500
+          },
+          {
+            "price": 49976.5,
+            "size": 500
+          },
+          {
+            "price": 49975.5,
+            "size": 500
+          },
+          {
+            "price": 49974.5,
+            "size": 500
+          },
+          {
+            "price": 49973.5,
+            "size": 500
+          },
+          {
+            "price": 49972.5,
+            "size": 500
+          },
+          {
+            "price": 49971.5,
+            "size": 500
+          },
+          {
+            "price": 49970.5,
+            "size": 500
+          },
+          {
+            "price": 49969.5,
+            "size": 500
+          },
+          {
+            "price": 49968.5,
+            "size": 500
+          },
+          {
+            "price": 49967.5,
+            "size": 500
+          },
+          {
+            "price": 49966.5,
+            "size": 500
+          },
+          {
+            "price": 49965.5,
+            "size": 500
+          },
+          {
+            "price": 49964.5,
+            "size": 500
+          },
+          {
+            "price": 49963.5,
+            "size": 500
+          },
+          {
+            "price": 49962.5,
+            "size": 500
+          },
+          {
+            "price": 49961.5,
+            "size": 500
+          },
+          {
+            "price": 49960.5,
+            "size": 500
+          }
+        ],
+        "time": 0.0
+      },
+      "contract_value": 0.001,
+      "data_time": 1800000000.0,
+      "funding_rate_pct_8h": 0.01,
+      "is_replay": false,
+      "maintenance_margin": 0.005,
+      "price": 50000.0,
+      "price_source": "golden",
+      "regime": {
+        "cell": 2,
+        "eff_cutoffs": [
+          0.1,
+          0.2
+        ],
+        "label": "cell 2",
+        "ok": true,
+        "time": "2026-12-17T00:00:00+00:00",
+        "trend_efficiency": 0.3,
+        "trend_tercile": 2,
+        "vol_cutoffs": [
+          0.002,
+          0.004
+        ],
+        "vol_daily": 0.015,
+        "vol_hourly": 0.0030618621784789728,
+        "vol_tercile": 0
+      },
+      "symbol": "BTCUSD"
+    },
+    "mode": "full",
+    "track_record": {
+      "contract_mean": -0.0009333333333333333,
+      "contract_std": 0.004379716989025067,
+      "current_signal": 0,
+      "strategy": "ema_21_55",
+      "strategy_name": "EMA 21/55 crossover",
+      "trades": [
+        {
+          "cell": 2,
+          "entry_time": 1799000001.0,
+          "exit_time": 1799000002.0,
+          "ok": true,
+          "ret": -0.002,
+          "side": 1,
+          "signal_time": 1799000000.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000001.0,
+          "exit_time": 1799000002.0,
+          "ok": true,
+          "ret": 0.002,
+          "side": 1,
+          "signal_time": 1799000000.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000002.0,
+          "exit_time": 1799000003.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000001.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000002.0,
+          "exit_time": 1799000003.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000001.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000003.0,
+          "exit_time": 1799000004.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000002.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000003.0,
+          "exit_time": 1799000004.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000002.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000004.0,
+          "exit_time": 1799000005.0,
+          "ok": true,
+          "ret": -0.002,
+          "side": 1,
+          "signal_time": 1799000003.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000004.0,
+          "exit_time": 1799000005.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000003.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000005.0,
+          "exit_time": 1799000006.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000004.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000005.0,
+          "exit_time": 1799000006.0,
+          "ok": true,
+          "ret": 0.002,
+          "side": 1,
+          "signal_time": 1799000004.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000006.0,
+          "exit_time": 1799000007.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000005.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000006.0,
+          "exit_time": 1799000007.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000005.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000007.0,
+          "exit_time": 1799000008.0,
+          "ok": true,
+          "ret": -0.002,
+          "side": 1,
+          "signal_time": 1799000006.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000007.0,
+          "exit_time": 1799000008.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000006.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000008.0,
+          "exit_time": 1799000009.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000007.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000008.0,
+          "exit_time": 1799000009.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000007.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000009.0,
+          "exit_time": 1799000010.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000008.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000009.0,
+          "exit_time": 1799000010.0,
+          "ok": true,
+          "ret": 0.002,
+          "side": 1,
+          "signal_time": 1799000008.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000010.0,
+          "exit_time": 1799000011.0,
+          "ok": true,
+          "ret": -0.002,
+          "side": 1,
+          "signal_time": 1799000009.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000010.0,
+          "exit_time": 1799000011.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000009.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000011.0,
+          "exit_time": 1799000012.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000010.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000011.0,
+          "exit_time": 1799000012.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000010.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000012.0,
+          "exit_time": 1799000013.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000011.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000012.0,
+          "exit_time": 1799000013.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000011.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000013.0,
+          "exit_time": 1799000014.0,
+          "ok": true,
+          "ret": -0.002,
+          "side": 1,
+          "signal_time": 1799000012.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000013.0,
+          "exit_time": 1799000014.0,
+          "ok": true,
+          "ret": 0.002,
+          "side": 1,
+          "signal_time": 1799000012.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000014.0,
+          "exit_time": 1799000015.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000013.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000014.0,
+          "exit_time": 1799000015.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000013.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000015.0,
+          "exit_time": 1799000016.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000014.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000015.0,
+          "exit_time": 1799000016.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000014.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000016.0,
+          "exit_time": 1799000017.0,
+          "ok": true,
+          "ret": -0.002,
+          "side": 1,
+          "signal_time": 1799000015.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000016.0,
+          "exit_time": 1799000017.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000015.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000017.0,
+          "exit_time": 1799000018.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000016.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000017.0,
+          "exit_time": 1799000018.0,
+          "ok": true,
+          "ret": 0.002,
+          "side": 1,
+          "signal_time": 1799000016.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000018.0,
+          "exit_time": 1799000019.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000017.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000018.0,
+          "exit_time": 1799000019.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000017.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000019.0,
+          "exit_time": 1799000020.0,
+          "ok": true,
+          "ret": -0.002,
+          "side": 1,
+          "signal_time": 1799000018.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000019.0,
+          "exit_time": 1799000020.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000018.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000020.0,
+          "exit_time": 1799000021.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000019.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000020.0,
+          "exit_time": 1799000021.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000019.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000021.0,
+          "exit_time": 1799000022.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000020.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000021.0,
+          "exit_time": 1799000022.0,
+          "ok": true,
+          "ret": 0.002,
+          "side": 1,
+          "signal_time": 1799000020.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000022.0,
+          "exit_time": 1799000023.0,
+          "ok": true,
+          "ret": -0.002,
+          "side": 1,
+          "signal_time": 1799000021.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000022.0,
+          "exit_time": 1799000023.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000021.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000023.0,
+          "exit_time": 1799000024.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000022.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000023.0,
+          "exit_time": 1799000024.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000022.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000024.0,
+          "exit_time": 1799000025.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000023.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000024.0,
+          "exit_time": 1799000025.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000023.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000025.0,
+          "exit_time": 1799000026.0,
+          "ok": true,
+          "ret": -0.002,
+          "side": 1,
+          "signal_time": 1799000024.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000025.0,
+          "exit_time": 1799000026.0,
+          "ok": true,
+          "ret": 0.002,
+          "side": 1,
+          "signal_time": 1799000024.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000026.0,
+          "exit_time": 1799000027.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000025.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000026.0,
+          "exit_time": 1799000027.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000025.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000027.0,
+          "exit_time": 1799000028.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000026.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000027.0,
+          "exit_time": 1799000028.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000026.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000028.0,
+          "exit_time": 1799000029.0,
+          "ok": true,
+          "ret": -0.002,
+          "side": 1,
+          "signal_time": 1799000027.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000028.0,
+          "exit_time": 1799000029.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000027.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000029.0,
+          "exit_time": 1799000030.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000028.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000029.0,
+          "exit_time": 1799000030.0,
+          "ok": true,
+          "ret": 0.002,
+          "side": 1,
+          "signal_time": 1799000028.0
+        },
+        {
+          "cell": 2,
+          "entry_time": 1799000030.0,
+          "exit_time": 1799000031.0,
+          "ok": true,
+          "ret": 0.004,
+          "side": 1,
+          "signal_time": 1799000029.0
+        },
+        {
+          "cell": 6,
+          "entry_time": 1799000030.0,
+          "exit_time": 1799000031.0,
+          "ok": true,
+          "ret": -0.006,
+          "side": 1,
+          "signal_time": 1799000029.0
+        }
+      ]
+    }
+  },
+  "name": "stale_alert"
+}

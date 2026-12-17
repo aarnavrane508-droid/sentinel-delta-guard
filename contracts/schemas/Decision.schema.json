@@ -1,0 +1,244 @@
+{
+  "$defs": {
+    "CheckResult": {
+      "additionalProperties": false,
+      "properties": {
+        "cap": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "multiplier": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "numbers": {
+          "type": "object"
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "status",
+        "reason_code",
+        "summary",
+        "rule"
+      ],
+      "type": "object"
+    },
+    "Decision": {
+      "additionalProperties": false,
+      "properties": {
+        "account_id": {
+          "type": "string"
+        },
+        "action": {
+          "type": "string"
+        },
+        "alert_id": {
+          "type": "string"
+        },
+        "approved": {
+          "$ref": "#/$defs/OrderLeg"
+        },
+        "binding_check": {
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/CheckResult"
+          },
+          "type": "array"
+        },
+        "computed_action": {
+          "type": "string"
+        },
+        "config_version": {
+          "type": "string"
+        },
+        "decision_id": {
+          "type": "string"
+        },
+        "fail_closed": {
+          "type": "boolean"
+        },
+        "latency_ms": {
+          "type": "number"
+        },
+        "mode": {
+          "type": "string"
+        },
+        "price": {
+          "type": "number"
+        },
+        "reason_codes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "receipt": {
+          "type": "string"
+        },
+        "regime": {
+          "$ref": "#/$defs/RegimeState"
+        },
+        "requested": {
+          "$ref": "#/$defs/OrderLeg"
+        },
+        "strategy": {
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "decision_id",
+        "alert_id",
+        "account_id",
+        "symbol",
+        "strategy",
+        "computed_action",
+        "action",
+        "mode",
+        "requested",
+        "approved",
+        "checks",
+        "reason_codes",
+        "binding_check",
+        "receipt",
+        "regime",
+        "price",
+        "config_version"
+      ],
+      "type": "object"
+    },
+    "OrderLeg": {
+      "additionalProperties": false,
+      "properties": {
+        "leverage": {
+          "type": "integer"
+        },
+        "notional_usd": {
+          "type": "number"
+        },
+        "reduce_only": {
+          "type": "boolean"
+        },
+        "side": {
+          "type": "string"
+        },
+        "size": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "side",
+        "size",
+        "leverage",
+        "notional_usd"
+      ],
+      "type": "object"
+    },
+    "RegimeState": {
+      "additionalProperties": false,
+      "properties": {
+        "cell": {
+          "type": "integer"
+        },
+        "eff_cutoffs": {
+          "items": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        "label": {
+          "type": "string"
+        },
+        "ok": {
+          "type": "boolean"
+        },
+        "time": {
+          "type": "string"
+        },
+        "trend_efficiency": {
+          "type": "number"
+        },
+        "trend_tercile": {
+          "type": "integer"
+        },
+        "vol_cutoffs": {
+          "items": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        "vol_daily": {
+          "type": "number"
+        },
+        "vol_hourly": {
+          "type": "number"
+        },
+        "vol_tercile": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "time",
+        "vol_tercile",
+        "trend_tercile",
+        "cell",
+        "label",
+        "vol_hourly",
+        "vol_daily",
+        "trend_efficiency",
+        "vol_cutoffs",
+        "eff_cutoffs"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://sentinel.example/schemas/Decision.schema.json",
+  "$ref": "#/$defs/Decision",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Decision"
+}

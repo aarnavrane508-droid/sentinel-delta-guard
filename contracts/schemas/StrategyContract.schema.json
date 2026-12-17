@@ -1,0 +1,131 @@
+{
+  "$defs": {
+    "EdgeCell": {
+      "additionalProperties": false,
+      "properties": {
+        "mean_bps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "n": {
+          "type": "integer"
+        },
+        "shrunk_bps": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "trend": {
+          "type": "string"
+        },
+        "vol": {
+          "type": "string"
+        },
+        "win_rate": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "vol",
+        "trend",
+        "n",
+        "mean_bps",
+        "shrunk_bps",
+        "win_rate"
+      ],
+      "type": "object"
+    },
+    "StrategyContract": {
+      "additionalProperties": false,
+      "properties": {
+        "backtest": {
+          "type": "object"
+        },
+        "config_version": {
+          "type": "string"
+        },
+        "contract_mean": {
+          "type": "number"
+        },
+        "contract_std": {
+          "type": "number"
+        },
+        "drift": {
+          "type": "object"
+        },
+        "edge_map": {
+          "items": {
+            "items": {
+              "$ref": "#/$defs/EdgeCell"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "grade": {
+          "type": "string"
+        },
+        "grade_detail": {
+          "type": "object"
+        },
+        "history_from": {
+          "type": "string"
+        },
+        "history_to": {
+          "type": "string"
+        },
+        "n_trades": {
+          "type": "integer"
+        },
+        "strategy": {
+          "type": "string"
+        },
+        "strategy_name": {
+          "type": "string"
+        },
+        "symbol": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "symbol",
+        "strategy",
+        "strategy_name",
+        "grade",
+        "grade_detail",
+        "backtest",
+        "edge_map",
+        "drift",
+        "contract_mean",
+        "contract_std",
+        "history_from",
+        "history_to",
+        "n_trades",
+        "config_version"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://sentinel.example/schemas/StrategyContract.schema.json",
+  "$ref": "#/$defs/StrategyContract",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "StrategyContract"
+}

@@ -1,0 +1,62 @@
+{
+  "$defs": {
+    "CheckResult": {
+      "additionalProperties": false,
+      "properties": {
+        "cap": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "detail": {
+          "type": "string"
+        },
+        "effect": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "multiplier": {
+          "type": "number"
+        },
+        "name": {
+          "type": "string"
+        },
+        "numbers": {
+          "type": "object"
+        },
+        "reason_code": {
+          "type": "string"
+        },
+        "rule": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "status",
+        "reason_code",
+        "summary",
+        "rule"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://sentinel.example/schemas/CheckResult.schema.json",
+  "$ref": "#/$defs/CheckResult",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CheckResult"
+}
