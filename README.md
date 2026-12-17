@@ -5,7 +5,7 @@
   </picture>
 </p>
 
-# Sentinel: a pre-trade risk guard for Delta Exchange's Trading Bot
+# Sentinel: a pre-trade risk guard for Delta Exchange's Trading bots.
 
 > **Live demo:** `<to be added after deployment>` · **Team SuperOX** (Delta Exchange × Techfest IIT Bombay, Algo Trading Innovation Challenge) · Features: **Trading Bot + Algo Builder**
 
