@@ -130,6 +130,22 @@ class SentinelService:
                 "breakers": {k: b.state for k, b in self.http.breakers.items()},
                 "webhook_path_hint": "/webhook/<WEBHOOK_TOKEN>", "metrics": self.metrics.snapshot()}
 
+    def tickers(self) -> dict[str, Any]:
+        """Live marks for every Delta India perpetual, largest 24h volume first (real data, ~5 s fresh)."""
+        rows = []
+        newest = 0.0
+        for t in self.http.all_tickers():
+            if t.get("contract_type") != "perpetual_futures" or not t.get("mark_price"):
+                continue
+            ts = float(t.get("timestamp") or 0) / 1e6
+            newest = max(newest, ts)
+            rows.append({"symbol": t["symbol"], "name": (t.get("description") or "").replace(" Perpetual", ""),
+                         "price": float(t["mark_price"]), "change_24h_pct": float(t.get("mark_change_24h") or 0),
+                         "volume_24h_usd": float(t.get("turnover_usd") or 0)})
+        rows.sort(key=lambda r: -r["volume_24h_usd"])
+        return {"count": len(rows), "data_time": newest, "data_age_s": round(time.time() - newest, 1) if newest else None,
+                "tickers": rows}
+
     def market_view(self, symbol: str) -> dict[str, Any]:
         self._sym(symbol)
         t = self.http.ticker(symbol)

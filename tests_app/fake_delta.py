@@ -44,6 +44,12 @@ class FakeDelta:
             sel = df[(t >= int(q["start"])) & (t < int(q["end"]))].copy()
             sel["time"] = t[sel.index]
             return self._ok(sel[["time", "open", "high", "low", "close", "volume"]].to_dict("records")[:2000])
+        if p == "/v2/tickers":
+            return self._ok([{"symbol": s, "contract_type": "perpetual_futures", "description": f"{s} Perpetual",
+                              "mark_price": str(float(self.frames[s]["close"].iloc[-1])), "mark_change_24h": "1.5",
+                              "turnover_usd": str(1e6 * (i + 1)), "timestamp": int(time.time() * 1e6)}
+                             for i, s in enumerate(("BTCUSD", "ETHUSD"))] +
+                            [{"symbol": "C-BTC-50000-171226", "contract_type": "call_options", "mark_price": "10"}])
         sym = p.rsplit("/", 1)[-1]
         if p.startswith("/v2/tickers/"):
             if self.fail_market:

@@ -40,3 +40,12 @@ Reference: *iOS Stocks Redesign* (Dylan Chasse, Dribbble). Dark is now the defau
 - **Calmer by subtraction:** no card borders or section numbers; sheets instead of boxes; tables and checks as hairline iOS lists; the USP bar is one quiet line; each check's rule and code move to a hover tooltip (still in Audit details); passing checks show a muted "ok".
 - **Controls:** iOS segmented control (translucent track, raised selected segment), filled rounded inputs, 12 px-radius buttons, the system-blue accent, and a red kill-switch label.
 - **Charts:** a 2 px line with a gradient fading to black, dotted hairline grid, one axis label per day, and an iOS tooltip (`#2C2C2E`, 10 px radius).
+
+## v4: ground-up redesign (17 Dec 2026)
+The three stacked style layers were replaced by **one** stylesheet: one token set (apple.com dark and light palettes), one type scale (SF / Inter, tabular numbers), one 8-pt spacing scale and one component vocabulary.
+- **Top navigation** replaces the sidebar: a 52 px translucent bar with the logo, centred section links (Trade · Contract · Alert · Receipt · Order · Protect · Value · Activity), language, theme and kill switch.
+- **Live ticker** under the nav: all 250 Delta India perpetuals (`GET /api/v1/tickers`, real marks and 24h change, refreshed every 5 s, sorted by 24h volume). Each price flashes green or red on change; the ticker pauses on hover and becomes a plain scroll under reduced motion.
+- **Hero:** a 64 px live price that tweens and flashes on every tick (5 s), the change and regime/funding, two instrument tiles (live price, 24h sparkline, change pill), and a full-width 7-day chart.
+- **Less on screen:** each section leads with its key numbers. Strategy Bench, self-calibration, secondary value metrics, audit details and webhook setup sit behind native disclosures. The ticket preview shows one reason and one fix; the desk journal shows the latest five trades (the full history is in Activity).
+- **No uneven space:** a centred 1200 px column with 32 px gutters, balanced two-column grids (the check list is a raised panel stretched to the receipt column's height), and a sticky order ticket.
+- **Motion, all driven by real data:** price tween and flash, ticker glide, KPI count-up, section fade-in on scroll, chart draw-in. All of it is disabled under `prefers-reduced-motion`.

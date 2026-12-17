@@ -1781,6 +1781,29 @@
         ]
       }
     },
+    "/api/v1/tickers": {
+      "get": {
+        "operationId": "tickers_api_v1_tickers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Tickers Api V1 Tickers Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Tickers",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
     "/api/v1/trades": {
       "get": {
         "operationId": "trades_api_v1_trades_get",

@@ -75,6 +75,77 @@ function bindSeg(container, attr, onChange) {
   });
 }
 
+
+/* ── motion helpers (all driven by real data) ───────────────────────────────── */
+const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+function flash(el, dir) {
+  if (!el || !dir || reduceMotion) return;
+  el.classList.remove("flash-up", "flash-down"); void el.offsetWidth;
+  el.classList.add(dir > 0 ? "flash-up" : "flash-down");
+  clearTimeout(el._ft); el._ft = setTimeout(() => el.classList.remove("flash-up", "flash-down"), 900);
+}
+function tweenPrice(el, to, sym) {
+  const dp = to < 100 ? 3 : 1, from = el._v, sameSym = el._sym === sym;
+  el._v = to; el._sym = sym;
+  if (from === undefined || !sameSym || reduceMotion) { el.textContent = "$" + fmt(to, dp); return; }
+  if (from !== to) flash(el, to - from);
+  const t0 = performance.now(), dur = 600;
+  const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
+    el.textContent = "$" + fmt(from + (to - from) * e, dp); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+/** Count numbers up: elements carry data-count (target), data-from (start), data-fmt (formatter key). */
+const COUNT_FMT = { pct1: (v) => fmt(v, 1) + "%", q1: (v) => fmt(v, 1) + " q", usd0: (v) => usd(v), usd2: (v) => usd(v, 2), int: (v) => fmt(v, 0) };
+function runCounts(root) {
+  $$("[data-count]", root).forEach((el) => {
+    const to = parseFloat(el.dataset.count), from = parseFloat(el.dataset.from || "0"), f = COUNT_FMT[el.dataset.fmt] || ((v) => fmt(v, 1));
+    if (reduceMotion || !Number.isFinite(to)) { el.textContent = f(to); return; }
+    const t0 = performance.now(), dur = 800;
+    const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = f(from + (to - from) * e); if (k < 1) requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+const lastCount = {};
+function cu(key, value, fmtKey) {
+  const from = lastCount[key] ?? 0; lastCount[key] = value;
+  return `<span data-count="${value}" data-from="${from}" data-fmt="${fmtKey}">${(COUNT_FMT[fmtKey] || String)(from)}</span>`;
+}
+function initReveal() {
+  const cards = $$("main > section.card");
+  if (reduceMotion || !("IntersectionObserver" in window)) return;
+  cards.forEach((c) => c.classList.add("reveal"));
+  const io = new IntersectionObserver((ents) => ents.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } }),
+    { rootMargin: "0px 0px -8% 0px" });
+  cards.forEach((c) => io.observe(c));
+}
+
+/* ── live ticker: every Delta India perpetual ──────────────────────────────── */
+const tickerEls = {};
+function priceDp(p) { return p >= 1000 ? 1 : p >= 1 ? 2 : p >= 0.01 ? 4 : 6; }
+async function loadTicker() {
+  let d;
+  try { d = await api("/api/v1/tickers"); } catch (e) { return; }
+  const track = $("#tickerTrack");
+  if (!d.tickers.length) return;
+  if (!track.dataset.built) {
+    const item = (t) => `<span class="ticker-item" data-s="${esc(t.symbol)}" title="${esc(t.name)} · 24h volume ${usd(t.volume_24h_usd)}"><b>${esc(t.symbol.replace(/USD$/, ""))}</b><span class="px">${fmt(t.price, priceDp(t.price))}</span><span class="ch ${t.change_24h_pct >= 0 ? "up" : "down"}">${pct(t.change_24h_pct, 2)}</span></span>`;
+    const html = d.tickers.map(item).join("");
+    track.innerHTML = html + html.replace(/class="ticker-item"/g, 'class="ticker-item" aria-hidden="true"');
+    track.dataset.built = "1";
+    $$(".ticker-item", track).forEach((el) => { (tickerEls[el.dataset.s] = tickerEls[el.dataset.s] || []).push(el); });
+    requestAnimationFrame(() => track.style.setProperty("--tick-dur", Math.max(60, track.scrollWidth / 2 / 42) + "s"));
+    $(".ticker").setAttribute("aria-label", `Live prices of ${d.count} Delta India perpetuals, updated every 5 seconds`);
+    return;
+  }
+  d.tickers.forEach((t) => (tickerEls[t.symbol] || []).forEach((el) => {
+    const px = el.querySelector(".px"), ch = el.querySelector(".ch");
+    const prev = el._p; el._p = t.price;
+    px.textContent = fmt(t.price, priceDp(t.price));
+    if (prev !== undefined && prev !== t.price) flash(px, t.price - prev);
+    ch.textContent = pct(t.change_24h_pct, 2); ch.className = "ch " + (t.change_24h_pct >= 0 ? "up" : "down");
+  }));
+}
+
 /* ── status / freshness ─────────────────────────────── */
 async function loadStatus() {
   try {
@@ -113,14 +184,14 @@ async function loadMarket() {
     const m = await api("/api/v1/market/" + state.symbol);
     const dd = $$("#mStats dd");
     dd.forEach((d) => d.classList.remove("skel"));
-    dd[0].textContent = "$" + fmt(m.mark_price, m.mark_price < 100 ? 3 : 1);
+    tweenPrice(dd[0], m.mark_price, m.symbol);
     dd[1].textContent = pct(m.change_24h_pct, 2);
     dd[1].className = m.change_24h_pct >= 0 ? "up" : "down";
     dd[1].setAttribute("aria-label", "24 hour change " + pct(m.change_24h_pct, 2));
     dd[2].textContent = m.regime.label;
     dd[3].textContent = m.funding_rate_pct_8h === null ? "—" : (m.funding_rate_pct_8h >= 0 ? "+" : "") + fmt(m.funding_rate_pct_8h, 4) + "%";
     const name = state.status && state.status.symbols ? state.status.symbols[state.symbol] : "";
-    $("#qSym").textContent = state.symbol; $("#crumbSym").textContent = state.symbol;
+    $("#qSym").textContent = state.symbol;
     $("#qName").textContent = (name ? name + " · " : "") + "Delta Exchange India";
     setFresh(m.data_age_s, true);
     state.market = m;
@@ -250,19 +321,21 @@ function renderContract(c) {
 function calibHtml(cal) {
   if (!cal || !cal.buckets || !cal.buckets.length) return "";
   const sig = Math.abs(cal.spearman) > 2 * cal.spearman_se;
-  return `<div class="calib"><h4><span class="term" tabindex="0" data-tip="Before every past trade, Sentinel predicted its edge using only earlier trades. Here those predictions are grouped from most negative to most positive and compared with what the trades actually returned.">Self-calibration</span> <span class="muted small">predicted vs realised, walk-forward, n=${cal.n}</span></h4>
+  return `<details class="more calib" id="calibDetails"><summary>Self-calibration <span class="muted">did Sentinel's predicted edge hold up? walk-forward, n=${cal.n}</span></summary>
     <div class="chart-wrap small-chart"><canvas id="calibChart" role="img" aria-label="Predicted versus realised edge by bucket"></canvas></div>
-    <p class="small muted">Rank correlation ${fmt(cal.spearman, 2)} ± ${fmt(cal.spearman_se, 2)}: ${sig ? "the prediction carries real signal" : "<b>weak on its own</b>: it helps mainly at the low end (the trades it blocks), and most protection comes from the risk, leverage, slippage and drift checks"}. Positive-edge trades averaged ${esc(cal.positive_edge.mean_bps)} bps (n=${cal.positive_edge.n}), the rest ${esc(cal.non_positive_edge.mean_bps)} bps (n=${cal.non_positive_edge.n}).</p></div>`;
+    <p class="small muted">Rank correlation ${fmt(cal.spearman, 2)} ± ${fmt(cal.spearman_se, 2)}: ${sig ? "the prediction carries real signal" : "<b>weak on its own</b>: it helps mainly at the low end (the trades it blocks), and most protection comes from the risk, leverage, slippage and drift checks"}. Positive-edge trades averaged ${esc(cal.positive_edge.mean_bps)} bps (n=${cal.positive_edge.n}), the rest ${esc(cal.non_positive_edge.mean_bps)} bps (n=${cal.non_positive_edge.n}).</p></details>`;
 }
 function drawCalib(cal) {
   if (!window.Chart || !cal || !cal.buckets || !cal.buckets.length || !$("#calibChart")) return;
+  const det = $("#calibDetails");
+  if (det && !det.open) { det.addEventListener("toggle", () => det.open && drawCalib(cal), { once: true }); return; }
   chartDefaults();
   if (state.charts.calib) state.charts.calib.destroy();
   state.charts.calib = new Chart($("#calibChart"), { type: "bar",
     data: { labels: cal.buckets.map((b, i) => (["lowest predicted", "low", "middle", "high", "highest predicted"][i] || "q" + (i + 1)) + " (n=" + b.n + ")"),
       datasets: [{ label: "Predicted (bps)", data: cal.buckets.map((b) => b.predicted_bps), backgroundColor: hexOf("--accent") + "55", borderRadius: 4, maxBarThickness: 34 },
                  { label: "Realised (bps)", data: cal.buckets.map((b) => b.realised_bps), backgroundColor: cal.buckets.map((b) => b.realised_bps >= 0 ? hexOf("--allow") + "CC" : hexOf("--block") + "CC"), borderRadius: 4, maxBarThickness: 34 }] },
-    options: { responsive: true, maintainAspectRatio: false, animation: false,
+    options: { responsive: true, maintainAspectRatio: false,
       plugins: { legend: { position: "bottom", align: "start" },
         tooltip: { callbacks: { afterLabel: (c) => { const b = cal.buckets[c.dataIndex]; return `n=${b.n} · SE ${b.se_bps} bps · win ${Math.round(b.win_rate * 100)}%`; } } } },
       scales: { y: { ticks: { callback: (v) => v + " bps" } }, x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false } } } } });
@@ -309,7 +382,7 @@ function drawDepth(d) {
     data: { datasets: [
       { label: "Bids (cumulative)", data: bids, stepped: true, borderColor: hexOf("--allow"), backgroundColor: fade(hexOf("--allow"), 0.2), fill: "origin", pointRadius: 0, borderWidth: side === "sell" ? 2.25 : 1.25 },
       { label: "Asks (cumulative)", data: asks, stepped: true, borderColor: hexOf("--block"), backgroundColor: fade(hexOf("--block"), 0.2), fill: "origin", pointRadius: 0, borderWidth: side === "buy" ? 2.25 : 1.25 }] },
-    options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
+    options: { responsive: true, maintainAspectRatio: false, parsing: false,
       plugins: { legend: { position: "bottom", align: "start" } },
       scales: { x: { type: "linear", ticks: { maxTicksLimit: 5, callback: (v) => fmt(v, 0) } },
         y: { type: "logarithmic", min: 1, title: { display: true, text: "contracts (log)" }, ticks: { callback: (v) => [1, 10, 100, 1000, 10000, 100000, 1000000].includes(v) ? v.toLocaleString() : "" } } } } });
@@ -393,7 +466,7 @@ function renderDecision(d) {
     <div class="dec-grid">
       <div>
         <ol class="checks" aria-label="Seven pre-trade checks">
-          ${d.checks.map((c) => `<li title="${esc(c.reason_code)} · rule: ${esc(c.rule)}">
+          ${d.checks.map((c) => `<li title="${esc(c.detail ? c.detail + " · " : "")}${esc(c.reason_code)} · rule: ${esc(c.rule)}">
             <span class="st ${esc(c.status)}" aria-label="${esc(c.status)}">${ST[c.status] || "?"}</span>
             <div><div class="nm">${esc(c.name)}</div><div class="sm">${esc(c.summary)}</div>
               ${c.detail ? `<div class="dt">${esc(c.detail)}</div>` : ""}<div class="code">${esc(c.reason_code)} · rule: ${esc(c.rule)}</div></div>
@@ -553,15 +626,26 @@ async function loadValue() {
     const b = r.base, h = r.harsh;
     const kpi = (k, w, g, d, weak) => `<div class="kpi${weak ? " weak" : ""}"><div class="k">${k}</div><div class="v">${g}${w ? `<span class="was">vs ${w}</span>` : ""}</div><div class="d ${d && d.startsWith("−") ? "down" : "up"}">${d || ""}</div></div>`;
     const sgn = (x, s = "") => x === null ? "—" : (x >= 0 ? "+" : "−") + fmt(Math.abs(x), 1) + s;
+    const sgnd = (x, suf) => x === null ? "—" : (x >= 0 ? "+" : "−") + fmt(Math.abs(x), 1) + suf;
+    const card = (k, now, was, delta, weak) => `<div class="kpi${weak ? " weak" : ""}"><div class="k">${k}</div><div class="v">${now}${was ? `<span class="was">vs ${was}</span>` : ""}</div><div class="d ${delta && delta.startsWith("−") ? "down" : "up"}">${delta || ""}</div></div>`;
     $("#valueKpis").innerHTML =
-      kpi("90-day survival", b.without.survival_90d_pct + "%", b.with.survival_90d_pct + "%", sgn(b.change.survival_pts, " pts")) +
-      kpi("Expected lifetime", fmt(b.without.expected_lifetime_quarters, 1) + " q", fmt(b.with.expected_lifetime_quarters, 1) + " q", sgn(b.change.lifetime_quarters, " quarters")) +
-      kpi("First-quarter volume / user", usd(b.without.volume_q1_usd), usd(b.with.volume_q1_usd), sgn(b.change.volume_q1_pct, "%") + " (the cost)") +
-      kpi("Lifetime fees / user", usd(b.without.lifetime_fees_usd), usd(b.with.lifetime_fees_usd), sgn(b.change.lifetime_fees_pct, "%")) +
-      kpi(`Weak case: quit at ${h.assumptions.churn_loss_pct}% loss`, usd(h.without.lifetime_fees_usd), usd(h.with.lifetime_fees_usd), sgn(h.change.lifetime_fees_pct, "% lifetime fees"), true) +
-      kpi("Platform lifetime fees", usd(r.platform.without.lifetime_fees_usd), usd(r.platform.with.lifetime_fees_usd), "for " + r.platform.bot_users.toLocaleString() + " bot users") +
-      kpi("Median user P&L (quarter)", pct(b.without.median_pnl_pct), pct(b.with.median_pnl_pct), "losses shrink, not vanish", true) +
-      kpi("Simulated users", "", String(b.assumptions.n_users), b.assumptions.strategies.length + " strategy × coin paths");
+      card("90-day survival", cu("surv", b.with.survival_90d_pct, "pct1"), b.without.survival_90d_pct + "%", sgnd(b.change.survival_pts, " pts")) +
+      card("Lifetime fees per user", cu("fees", b.with.lifetime_fees_usd, "usd0"), usd(b.without.lifetime_fees_usd), sgnd(b.change.lifetime_fees_pct, "%")) +
+      card("First-quarter volume", cu("vol", b.with.volume_q1_usd, "usd0"), usd(b.without.volume_q1_usd), sgnd(b.change.volume_q1_pct, "%") + " · the cost") +
+      card(`Weak case · quit at ${h.assumptions.churn_loss_pct}% loss`, cu("weak", h.with.lifetime_fees_usd, "usd0"), usd(h.without.lifetime_fees_usd), sgnd(h.change.lifetime_fees_pct, "%"), true);
+    let more = $("#valueMore");
+    if (!more) {
+      more = document.createElement("details"); more.className = "more"; more.id = "valueMore";
+      $("#valueKpis").after(more);
+    }
+    const wasOpen = more.open;
+    more.innerHTML = `<summary>More numbers <span class="muted">lifetime, platform totals, user P&amp;L</span></summary><div class="kpis">` +
+      card("Expected lifetime", cu("life", b.with.expected_lifetime_quarters, "q1"), fmt(b.without.expected_lifetime_quarters, 1) + " q", sgnd(b.change.lifetime_quarters, " quarters")) +
+      card("Platform lifetime fees", cu("plat", r.platform.with.lifetime_fees_usd, "usd0"), usd(r.platform.without.lifetime_fees_usd), "for " + r.platform.bot_users.toLocaleString() + " bot users") +
+      card("Median user P&amp;L (quarter)", pct(b.with.median_pnl_pct), pct(b.without.median_pnl_pct), "losses shrink, not vanish", true) +
+      card("Simulated users", String(b.assumptions.n_users), "", b.assumptions.strategies.length + " strategy × coin paths") + "</div>";
+    more.open = wasOpen;
+    runCounts($("#s6"));
     $("#valueNote").textContent = r.label + " Seed " + b.assumptions.seed + ". The guard trims first-quarter volume; fees grow only because users stay longer.";
     drawSurvival(b);
   } catch (e) { $("#valueKpis").innerHTML = errBox(e, "Value model failed"); }
@@ -569,6 +653,8 @@ async function loadValue() {
 function chartDefaults() {
   Chart.defaults.font.family = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', Inter, system-ui, sans-serif";
   Chart.defaults.font.size = 11.5;
+  if (reduceMotion) Chart.defaults.animation = false;
+  else { Chart.defaults.animation.duration = 700; Chart.defaults.animation.easing = "easeOutQuart"; }
   Chart.defaults.scale.border.display = false;
   Chart.defaults.scale.border.dash = [2, 4];
   Chart.defaults.scale.grid.color = css("--line");
@@ -611,7 +697,7 @@ function drawSurvival(b) {
     { label: "With Sentinel", data: b.with.survival_curve, borderColor: hexOf("--allow"), backgroundColor: hexOf("--allow"), fill: { target: 1, above: hexOf("--allow") + "2E", below: hexOf("--block") + "2E" }, borderWidth: 2.25, pointRadius: 0, pointHoverRadius: 4, tension: .3 },
     { label: "Without (today)", data: b.without.survival_curve, borderColor: hexOf("--block"), backgroundColor: hexOf("--block"), fill: false, borderWidth: 1.75, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 4, tension: .3 }] };
   if (state.charts.surv) { state.charts.surv.data = data; state.charts.surv.update(); return; }
-  state.charts.surv = new Chart($("#survivalChart"), { type: "line", data, options: { responsive: true, maintainAspectRatio: false, animation: false,
+  state.charts.surv = new Chart($("#survivalChart"), { type: "line", data, options: { responsive: true, maintainAspectRatio: false,
     interaction: { mode: "index", intersect: false },
     plugins: { legend: { position: "bottom", align: "start" }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.parsed.y}% still trading` } },
       title: { display: true, text: "Share of bot users still trading", align: "start", color: css("--text"), padding: { bottom: 14 }, font: { family: "IBM Plex Sans, system-ui, sans-serif", size: 13, weight: "600" } } },
@@ -642,7 +728,7 @@ function drawReplay(r) {
     { label: "With Sentinel", data: r.curve.with, borderColor: hexOf("--allow"), backgroundColor: hexOf("--allow"), fill: { target: 1, above: hexOf("--allow") + "2E", below: hexOf("--block") + "2E" }, borderWidth: 2.25, pointRadius: 0, pointHoverRadius: 4, tension: .25 },
     { label: "Without", data: r.curve.without, borderColor: hexOf("--block"), backgroundColor: hexOf("--block"), fill: false, borderWidth: 1.75, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 4, tension: .25 }] };
   if (state.charts.rep) { state.charts.rep.data = data; state.charts.rep.update(); return; }
-  state.charts.rep = new Chart($("#replayChart"), { type: "line", data, options: { responsive: true, maintainAspectRatio: false, animation: false,
+  state.charts.rep = new Chart($("#replayChart"), { type: "line", data, options: { responsive: true, maintainAspectRatio: false,
     interaction: { mode: "index", intersect: false },
     plugins: { legend: { position: "bottom", align: "start" }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${usd(c.parsed.y)}` } },
       title: { display: true, text: "Cumulative P&L, walk-forward (backtest, simulated)", align: "start", color: css("--text"), font: { family: "IBM Plex Sans, system-ui, sans-serif", size: 13, weight: "600" } } },
@@ -775,8 +861,10 @@ const previewTicket = debounce(async () => {
       : `will send <b>${d.approved.size}</b> @ ${d.approved.leverage}×` + (d.reduce_size ? ` (${d.reduce_size} closes your position, reduce-only)` : "");
     box.innerHTML = `<div class="pv-top"><span class="tag ${esc(d.action)}">${GLYPH[d.action]} ${esc(d.action)}</span>
       <span>Sentinel ${send}</span></div>
-      <p class="small" style="margin:6px 0 0">${esc(d.explanation.headline)}</p>${whyHtml(d.explanation)}
-      <a href="#s3">Full receipt and seven checks ↓</a>`;
+      ${(() => { const ex = d.explanation, f = ex.failed.find((x) => x.code !== "MODE_OBSERVE") || ex.failed[0];
+        return (f ? `<p class="pv-reason"><b>${esc(f.check)}</b> · ${esc(f.effect || f.value)}</p>` : `<p class="pv-reason">All checks passed.</p>`)
+          + (ex.verdict !== "ALLOW" && ex.fixes[0] ? `<p class="pv-reason">${esc(ex.fixes[0])}</p>` : ""); })()}
+      <a href="#s3">Full receipt →</a>`;
     renderOverride($("#tOverride"), d, () => { setTimeout(loadDesk, 1500); loadLog(); });
     const verb = b.side === "buy" ? "Buy" : "Sell", type = b.order_type === "limit_order" ? `Limit ${fmt(b.limit_price, 2)}` : "Market";
     btn.className = "btn place " + b.side;
@@ -836,7 +924,7 @@ async function loadDesk() {
     const pnl = (v) => `<span class="${v >= 0 ? "up" : "down"}">${usd(v, 2)}</span>`;
     $("#jSummary").innerHTML = `<div>Allowed / resized<b>${(sm.allowed || 0) + (sm.resized || 0)}</b></div><div>Blocked<b>${sm.blocked || 0}</b></div>
       <div>If blocked trades were taken<b>${pnl(sm.blocked_paper_pnl || 0)}</b></div><div>Overrides (${sm.overridden || 0}) P&amp;L<b>${pnl(sm.override_pnl || 0)}</b></div>`;
-    const rows = (journal.entries || []).slice(0, 12);
+    const rows = (journal.entries || []).slice(0, 5);          // latest five; the full history is in Activity
     $("#journalTable tbody").innerHTML = rows.length ? rows.map((e) => {
       const t = new Date(e.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
       const tag = e.status === "overridden" ? `<span class="tag OVERRIDDEN">⚠ OVERRIDDEN</span>` : `<span class="tag ${esc(e.verdict)}">${GLYPH[e.verdict]} ${esc(e.verdict)}</span>`;
@@ -945,7 +1033,7 @@ function rerenderCharts() {
 }
 
 function init() {
-  initTips(); initStepper(); initSliders();
+  initTips(); initStepper(); initSliders(); initReveal(); loadTicker();
   const autoCheck = debounce(() => runCheck(alertBody()), 400);
 
   bindSeg($("#sideSeg"), "side", (v) => { state.side = v; autoCheck(); });
@@ -1014,8 +1102,9 @@ function init() {
       state.mode = m; $$("#modeSeg button").forEach((x) => { const on = x.dataset.mode === m; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
     }
   })();
-  setInterval(loadMarket, 15000);
-  setInterval(loadWatch, 20000);
+  setInterval(loadMarket, 5000);
+  setInterval(loadWatch, 10000);
+  setInterval(loadTicker, 5000);
   setInterval(loadDesk, 12000);
   setInterval(loadStatus, 30000);
 }

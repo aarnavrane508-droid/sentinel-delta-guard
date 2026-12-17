@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 (2026-12-17)
+- **UI v4 redesign:** a single new stylesheet (it replaces three stacked layers), top navigation instead of the sidebar, an Apple-style hero, balanced grids, progressive disclosure, dark-first.
+- **Live ticker** of all 250 Delta India perpetuals (`GET /api/v1/tickers`), refreshed every 5 s.
+- **Motion from real data:** price tween and flash every 5 s, KPI count-up, section reveal, chart draw-in; respects reduced motion.
+
 ## 1.3.0 (2026-12-17)
 - **Structured explanation** on every decision (`explanation` in `/check`): verdict, headline, failed checks with value / limit / effect, fixes ("To get ALLOW"), passed checks, override eligibility. Deterministic, no LLM.
 - **Override with security notice** (`POST /api/v1/override`): typed `OVERRIDE` acknowledgement, logged (new `overrides` table, migration 2), max 5 per hour, sends the original size (never more, still one order per alert), never for safety blocks, never from bots. Verified live (order 2182421568).

@@ -306,3 +306,10 @@ def test_override_rate_limit(tmp_path):
         d = c.post("/api/v1/check", json={"size": 300, "leverage": 100, "equity_usd": 300}).json()
         codes.append(c.post("/api/v1/override", json={"decision_id": d["decision_id"], "acknowledgement": "OVERRIDE"}).status_code)
     assert codes == [200, 200, 429]
+
+
+def test_all_perpetual_tickers(shared):
+    c, _, _ = shared
+    t = c.get("/api/v1/tickers").json()
+    assert t["count"] == 2 and [x["symbol"] for x in t["tickers"]] == ["ETHUSD", "BTCUSD"]    # perps only, by volume
+    assert all(x["price"] > 0 for x in t["tickers"])

@@ -178,6 +178,10 @@ class DeltaHTTP:
     def candles(self, symbol: str, resolution: str, start: int, end: int) -> list[dict[str, Any]]:
         return self.public("/v2/history/candles", {"resolution": resolution, "symbol": symbol, "start": start, "end": end})
 
+    def all_tickers(self) -> list[dict[str, Any]]:
+        """Every Delta India ticker in one call (weight 3), cached 4 s."""
+        return self.public("/v2/tickers", ttl=4.0)
+
     def ticker(self, symbol: str) -> dict[str, Any]:
         return self.public(f"/v2/tickers/{symbol}", ttl=2.0)
 
