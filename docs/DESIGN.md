@@ -21,3 +21,5 @@
 **Information hierarchy for a decision.** Verdict first (large badge, size before → after), then the one-line reason, then the seven checks with numbers, then the narrative and follow-up questions. Advanced numbers live behind disclosure.
 
 **Accessibility.** WCAG AA contrast; never colour alone (glyph ✓ ! ✕ ◆ + word); visible focus rings; all controls keyboard-reachable; `aria-live` on the verdict; glossary terms are focusable with plain-language tooltips; responsive from 360 px to wide desktop.
+
+**Logo.** A shield drawn as an "S": top bar, upper-left side, a middle bar (the "guard line"), lower-right side, and a chevron point, with a short lower-left terminal. It uses a single stroke with round joins. Ink on paper (`#14181C` on `#F5F3EE`) or light on ink (`#E6E8EA` on `#0F1316`). Optional guard line in ALLOW green `#17804D`, used in the app header only. The wordmark is IBM Plex Sans SemiBold. Files: `app/static/brand/` (mark, mark-guard, mark-light) and `app/static/favicon.svg` (adapts to light/dark, stroke thickened for 16 px).

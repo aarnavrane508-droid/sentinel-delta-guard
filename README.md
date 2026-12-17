@@ -1,3 +1,10 @@
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="app/static/brand/sentinel-mark-light.svg">
+    <img src="app/static/brand/sentinel-mark-guard.svg" alt="Sentinel logo" width="56">
+  </picture>
+</p>
+
 # Sentinel: a pre-trade risk guard for Delta Exchange's Trading Bot
 
 > **Live demo:** `<to be added after deployment>` · **Team SuperOX** (Delta Exchange × Techfest IIT Bombay, Algo Trading Innovation Challenge) · Features: **Trading Bot + Algo Builder**

@@ -42,8 +42,9 @@ a { color: inherit; }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--s4); padding: var(--s3) var(--s5);
   background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: var(--s3); min-width: 0; }
-.brand .mark { width: 26px; height: 26px; color: var(--ink); flex: none; }
-.brand b { font-size: var(--t18); letter-spacing: .02em; display: block; line-height: 1.1; }
+.brand .mark { width: 24px; height: 26px; color: var(--ink); flex: none; }
+.brand .mark .guard { stroke: var(--allow); }
+.brand b.wordmark { font: 600 21px/1.05 var(--font); letter-spacing: -0.005em; display: block; }
 .brand .sub { font-size: var(--t12); color: var(--muted); }
 .top-status { display: flex; gap: var(--s2); margin-left: auto; flex-wrap: wrap; }
 .top-actions { display: flex; gap: var(--s2); align-items: center; }
