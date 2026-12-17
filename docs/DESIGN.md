@@ -23,3 +23,12 @@
 **Accessibility.** WCAG AA contrast; never colour alone (glyph ✓ ! ✕ ◆ + word); visible focus rings; all controls keyboard-reachable; `aria-live` on the verdict; glossary terms are focusable with plain-language tooltips; responsive from 360 px to wide desktop.
 
 **Logo.** A shield drawn as an "S": top bar, upper-left side, a middle bar (the "guard line"), lower-right side, and a chevron point, with a short lower-left terminal. It uses a single stroke with round joins. Ink on paper (`#14181C` on `#F5F3EE`) or light on ink (`#E6E8EA` on `#0F1316`). Optional guard line in ALLOW green `#17804D`, used in the app header only. The wordmark is IBM Plex Sans SemiBold. Files: `app/static/brand/` (mark, mark-guard, mark-light) and `app/static/favicon.svg` (adapts to light/dark, stroke thickened for 16 px).
+
+## v2 visual layer (17 Dec 2026)
+References: *Matrices — graphs* (Fabian Barszcz for tonik, Dribbble) for the data-tool shell, and Apple **Stocks** for the market view. No new controls were added and every number shown is live.
+- **Shell:** a near-black sidebar holds the logo, a **watchlist** (BTCUSD / ETHUSD rows with live price, 24h change pill and a 24h sparkline, Stocks-style), the grouped journey nav (Trade · Guard · Insights) and the kill switch pinned at the bottom. The white workspace has a 52 px top bar (breadcrumb, environment, freshness, language, theme).
+- **Quote header:** symbol and name, a large mono price, a green/red change pill, regime and funding, and a 7-day hourly area chart whose gradient is green or red with the 7-day direction.
+- **Panels:** flat, 1 px hairlines, 12 px radius, no shadows except the order ticket. Light-grey filled inputs with an accent focus ring. Track-style segmented controls. **Underline tabs** for views (Value) and the USP bar.
+- **Charts:** dark tooltip with square markers, solid square legend at bottom-left, soft gradient fills. "With vs without Sentinel" charts shade the **gap between the lines** (green where Sentinel is ahead, red where behind), so the band itself is the effect.
+- **Tables:** dense data grid, 11.5 px grey headers, hover rows, journal summary as a single grey summary row (Matrices "Count / Sum" style).
+- **Accent:** violet `#5B57D9` (dark `#8E8AF5`) only for navigation and active states; verdict colours unchanged.

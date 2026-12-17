@@ -18,64 +18,92 @@
 <body>
 <a class="skip" href="#main">Skip to the journey</a>
 
-<header class="topbar">
-  <div class="brand">
-    <svg class="mark" viewBox="0 0 24 26" fill="none" aria-hidden="true"><path d="M21 2.2H3.1v8.4M20.9 10.6v8.2L12 24l-8.9-5.2v-2.6" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path class="guard" d="M3.1 10.6h17.8" stroke-width="2.5"/></svg>
-    <div><b class="wordmark">Sentinel</b><span class="sub">pre-trade risk guard · Delta Exchange</span></div>
-  </div>
-  <div class="top-status">
-    <span class="pill env" id="envPill" title="Orders go to Delta's testnet (Demo account); market data is live production data.">TESTNET orders · LIVE data</span>
-    <span class="pill fresh" id="freshPill" aria-live="polite">connecting…</span>
-  </div>
-  <div class="top-actions">
-    <div class="seg small" role="group" aria-label="Receipt language">
-      <button type="button" data-lang="en" class="on" aria-pressed="true">EN</button>
-      <button type="button" data-lang="hi" aria-pressed="false" lang="hi">हिं</button>
-      <button type="button" data-lang="hinglish" aria-pressed="false">Hinglish</button>
+<div class="app">
+  <aside class="sidebar" aria-label="Sentinel">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 24 26" fill="none" aria-hidden="true"><path d="M21 2.2H3.1v8.4M20.9 10.6v8.2L12 24l-8.9-5.2v-2.6" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path class="guard" d="M3.1 10.6h17.8" stroke-width="2.5"/></svg>
+      <div><b class="wordmark">Sentinel</b><span class="sub">pre-trade risk guard</span></div>
     </div>
-    <button type="button" class="btn ghost icon" id="themeBtn" aria-label="Switch colour theme"><span aria-hidden="true">◐</span></button>
-    <button type="button" class="btn kill" id="killBtn" aria-pressed="false" title="Global kill switch: pause all new orders">Kill switch: off</button>
-  </div>
-</header>
 
-<div class="banner hidden" id="banner" role="alert"></div>
+    <div class="sb-sec">Watchlist <span class="sb-count">Delta India · live</span></div>
+    <div class="symtabs watch" role="tablist" aria-label="Instrument" id="symTabs">
+      <button role="tab" type="button" data-sym="BTCUSD" aria-selected="true" class="on">
+        <span class="w-id"><b>BTCUSD</b><small>Bitcoin perpetual</small></span>
+        <svg class="w-spark" viewBox="0 0 64 24" preserveAspectRatio="none" aria-hidden="true"><path d=""/></svg>
+        <span class="w-px"><b class="mono" data-w="px">—</b><small class="w-chg mono" data-w="chg">—</small></span>
+      </button>
+      <button role="tab" type="button" data-sym="ETHUSD" aria-selected="false">
+        <span class="w-id"><b>ETHUSD</b><small>Ether perpetual</small></span>
+        <svg class="w-spark" viewBox="0 0 64 24" preserveAspectRatio="none" aria-hidden="true"><path d=""/></svg>
+        <span class="w-px"><b class="mono" data-w="px">—</b><small class="w-chg mono" data-w="chg">—</small></span>
+      </button>
+    </div>
 
-<section class="marketbar" aria-label="Live Delta market">
-  <div class="symtabs" role="tablist" aria-label="Instrument" id="symTabs">
-    <button role="tab" type="button" data-sym="BTCUSD" aria-selected="true" class="on">BTCUSD</button>
-    <button role="tab" type="button" data-sym="ETHUSD" aria-selected="false">ETHUSD</button>
-  </div>
-  <dl class="mstats" id="mStats">
-    <div><dt>Mark</dt><dd class="skel">&nbsp;</dd></div>
-    <div><dt>24h</dt><dd class="skel">&nbsp;</dd></div>
-    <div><dt><span class="term" tabindex="0" data-tip="Today's market state: how volatile it is (low / mid / high, versus its own past) and how cleanly it trends (choppy / mixed / trending).">Regime</span></dt><dd class="skel">&nbsp;</dd></div>
-    <div><dt><span class="term" tabindex="0" data-tip="Every 8 hours longs pay shorts (or the reverse). Positive means longs pay.">Funding / 8h</span></dt><dd class="skel">&nbsp;</dd></div>
-  </dl>
-  <div id="miniChart" class="minichart" aria-label="Last 7 days, hourly candles" role="img"></div>
-</section>
+    <nav class="stepper" aria-label="Journey">
+      <div class="sb-sec">Trade</div>
+      <ol>
+        <li><a href="#trade"><span class="n">₹</span><span>Trade desk</span></a></li>
+      </ol>
+      <div class="sb-sec">Guard</div>
+      <ol>
+        <li><a href="#s1"><span class="n">1</span><span>Health Contract</span></a></li>
+        <li><a href="#s2"><span class="n">2</span><span>Bot alert</span></a></li>
+        <li><a href="#s3"><span class="n">3</span><span>Decision receipt</span></a></li>
+        <li><a href="#s4"><span class="n">4</span><span>Send order</span></a></li>
+        <li><a href="#s5"><span class="n">5</span><span>Protect / hedge</span></a></li>
+      </ol>
+      <div class="sb-sec">Insights</div>
+      <ol>
+        <li><a href="#s6"><span class="n">6</span><span>Value for Delta</span></a></li>
+        <li><a href="#s7"><span class="n">7</span><span>Activity log</span></a></li>
+      </ol>
+    </nav>
 
-<nav class="usp" aria-label="What Sentinel adds to Delta's Trading Bot">
-  <a href="#trade"><b>Guarded trading</b><span>every order checked before it reaches Delta</span></a>
-  <a href="#s3"><b>7-check receipt</b><span>ALLOW · RESIZE · BLOCK, with numbers</span></a>
-  <a href="#s1"><b>Health Contract</b><span>grade, regime edge, drift for Algo Builder</span></a>
-  <a href="#s2"><b>Trust Ladder</b><span>observe → resize-only → full guard</span></a>
-  <a href="#s5"><b>Auto-hedge</b><span>VaR → one-click reduce-only hedge</span></a>
-  <a href="#s3"><b>Hindi / Hinglish</b><span>receipts traders actually read</span></a>
-</nav>
+    <div class="sb-foot">
+      <button type="button" class="btn kill" id="killBtn" aria-pressed="false" title="Global kill switch: pause all new orders">Kill switch: off</button>
+    </div>
+  </aside>
 
-<div class="layout">
-  <nav class="stepper" aria-label="Journey">
-    <ol>
-      <li><a href="#trade"><span class="n">₹</span><span>Trade desk</span></a></li>
-      <li><a href="#s1"><span class="n">1</span><span>Health Contract</span></a></li>
-      <li><a href="#s2"><span class="n">2</span><span>Alert</span></a></li>
-      <li><a href="#s3"><span class="n">3</span><span>Decision receipt</span></a></li>
-      <li><a href="#s4"><span class="n">4</span><span>Send order</span></a></li>
-      <li><a href="#s5"><span class="n">5</span><span>Protect / hedge</span></a></li>
-      <li><a href="#s6"><span class="n">6</span><span>Value for Delta</span></a></li>
-      <li><a href="#s7"><span class="n">7</span><span>Activity log</span></a></li>
-    </ol>
-  </nav>
+  <div class="workspace">
+    <header class="topbar">
+      <div class="crumbs"><span class="muted">Sentinel</span> <span class="muted">/</span> <b id="crumbSym">BTCUSD</b></div>
+      <div class="top-status">
+        <span class="pill env" id="envPill" title="Orders go to Delta's testnet (Demo account); market data is live production data.">TESTNET orders · LIVE data</span>
+        <span class="pill fresh" id="freshPill" aria-live="polite">connecting…</span>
+      </div>
+      <div class="top-actions">
+        <div class="seg small" role="group" aria-label="Receipt language">
+          <button type="button" data-lang="en" class="on" aria-pressed="true">EN</button>
+          <button type="button" data-lang="hi" aria-pressed="false" lang="hi">हिं</button>
+          <button type="button" data-lang="hinglish" aria-pressed="false">Hinglish</button>
+        </div>
+        <button type="button" class="btn ghost icon" id="themeBtn" aria-label="Switch colour theme"><span aria-hidden="true">◐</span></button>
+      </div>
+    </header>
+
+    <div class="banner hidden" id="banner" role="alert"></div>
+
+    <section class="marketbar quote" aria-label="Live Delta market">
+      <div class="q-head">
+        <div class="q-name"><b id="qSym">BTCUSD</b><span id="qName" class="muted">Bitcoin perpetual · Delta Exchange India</span></div>
+        <dl class="mstats" id="mStats">
+          <div class="q-price"><dt class="sr-only">Mark price</dt><dd class="skel">&nbsp;</dd></div>
+          <div class="q-chg"><dt class="sr-only">24h change</dt><dd class="skel">&nbsp;</dd></div>
+          <div><dt><span class="term" tabindex="0" data-tip="Today's market state: how volatile it is (low / mid / high, versus its own past) and how cleanly it trends (choppy / mixed / trending).">Regime</span></dt><dd class="skel">&nbsp;</dd></div>
+          <div><dt><span class="term" tabindex="0" data-tip="Every 8 hours longs pay shorts (or the reverse). Positive means longs pay.">Funding / 8h</span></dt><dd class="skel">&nbsp;</dd></div>
+        </dl>
+      </div>
+      <div class="q-chart"><div id="miniChart" class="minichart" aria-label="Last 7 days, hourly mark price" role="img"></div><span class="q-range muted">7 days · hourly</span></div>
+    </section>
+
+    <nav class="usp" aria-label="What Sentinel adds to Delta's Trading Bot">
+      <a href="#trade"><b>Guarded trading</b><span>every order checked before it reaches Delta</span></a>
+      <a href="#s3"><b>7-check receipt</b><span>ALLOW · RESIZE · BLOCK, with numbers</span></a>
+      <a href="#s1"><b>Health Contract</b><span>grade, regime edge, drift for Algo Builder</span></a>
+      <a href="#s2"><b>Trust Ladder</b><span>observe → resize-only → full guard</span></a>
+      <a href="#s5"><b>Auto-hedge</b><span>VaR → one-click reduce-only hedge</span></a>
+      <a href="#s3"><b>Hindi / Hinglish</b><span>receipts traders actually read</span></a>
+    </nav>
 
   <main id="main">
     <!-- Trade desk ──────────────────────────────────────── -->
@@ -279,7 +307,8 @@
       <p><b>Risk disclaimer.</b> Sentinel reduces risk; it does not guarantee profit and is not investment advice. Backtests, simulations and testnet orders are labelled as such and do not predict future results. Leveraged derivatives can lose more than you expect. SEBI found 87.7% of individual equity-derivatives traders made net losses in FY26.</p>
       <p class="muted small">Team SuperOX · Delta Exchange × Techfest IIT Bombay · <span class="mono" id="cfgVer"></span></p>
     </footer>
-  </main>
+    </main>
+  </div>
 </div>
 <div class="tip" id="tip" role="tooltip" hidden></div>
 </body>

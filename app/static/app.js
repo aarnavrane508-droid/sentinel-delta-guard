@@ -113,30 +113,65 @@ async function loadMarket() {
     const m = await api("/api/v1/market/" + state.symbol);
     const dd = $$("#mStats dd");
     dd.forEach((d) => d.classList.remove("skel"));
-    dd[0].textContent = "$" + fmt(m.mark_price, 1);
-    dd[1].innerHTML = `<span class="${m.change_24h_pct >= 0 ? "up" : "down"}">${esc(pct(m.change_24h_pct, 2))}</span>`;
+    dd[0].textContent = "$" + fmt(m.mark_price, m.mark_price < 100 ? 3 : 1);
+    dd[1].textContent = pct(m.change_24h_pct, 2);
+    dd[1].className = m.change_24h_pct >= 0 ? "up" : "down";
+    dd[1].setAttribute("aria-label", "24 hour change " + pct(m.change_24h_pct, 2));
     dd[2].textContent = m.regime.label;
     dd[3].textContent = m.funding_rate_pct_8h === null ? "—" : (m.funding_rate_pct_8h >= 0 ? "+" : "") + fmt(m.funding_rate_pct_8h, 4) + "%";
+    const name = state.status && state.status.symbols ? state.status.symbols[state.symbol] : "";
+    $("#qSym").textContent = state.symbol; $("#crumbSym").textContent = state.symbol;
+    $("#qName").textContent = (name ? name + " · " : "") + "Delta Exchange India";
     setFresh(m.data_age_s, true);
     state.market = m;
     drawMini(m.candles);
+    updateWatchRow(m);
   } catch (e) {
     setFresh(0, false);
   }
 }
 
+function updateWatchRow(m) {
+  const row = $(`#symTabs button[data-sym="${m.symbol}"]`);
+  if (!row) return;
+  row.querySelector('[data-w="px"]').textContent = fmt(m.mark_price, m.mark_price < 100 ? 3 : 1);
+  const chg = row.querySelector('[data-w="chg"]');
+  chg.textContent = pct(m.change_24h_pct, 2);
+  chg.className = "w-chg mono " + (m.change_24h_pct >= 0 ? "up" : "down");
+  const pts = m.candles.slice(-24).map((c) => c.close).concat([m.mark_price]);   // last 24h, ends at the live mark
+  const lo = Math.min(...pts), hi = Math.max(...pts), span = hi - lo || 1;
+  const d = pts.map((v, i) => `${i ? "L" : "M"}${(i / (pts.length - 1) * 64).toFixed(1)},${(22 - (v - lo) / span * 20).toFixed(1)}`).join("");
+  const svg = row.querySelector(".w-spark");
+  svg.querySelector("path").setAttribute("d", d);
+  svg.setAttribute("class", "w-spark " + (pts[pts.length - 1] >= pts[0] ? "up" : "down"));
+}
+
+async function loadWatch() {
+  const others = Object.keys((state.status && state.status.symbols) || { BTCUSD: 1, ETHUSD: 1 }).filter((x) => x !== state.symbol);
+  for (const sym of others) {
+    try { updateWatchRow(await api("/api/v1/market/" + sym)); } catch (e) { /* keep last */ }
+  }
+}
+
 function drawMini(candles) {
   const el = $("#miniChart");
-  if (!window.LightweightCharts) return;
+  if (!window.LightweightCharts || !candles.length) return;
+  const upTrend = candles[candles.length - 1].close >= candles[0].close;
+  const col = upTrend ? "#1E9E57" : "#D8433C";
   if (!state.charts.mini) {
-    state.charts.mini = LightweightCharts.createChart(el, { height: el.clientHeight || 56, layout: { background: { color: "transparent" }, textColor: css("--muted"), attributionLogo: false },
-      grid: { vertLines: { visible: false }, horzLines: { visible: false } }, rightPriceScale: { visible: false }, timeScale: { visible: false },
-      crosshair: { vertLine: { visible: false }, horzLine: { visible: false } }, handleScroll: false, handleScale: false });
-    const opts = { lineColor: css("--ink"), topColor: "transparent", bottomColor: "transparent", lineWidth: 2, priceLineVisible: false, lastValueVisible: false };
+    state.charts.mini = LightweightCharts.createChart(el, { height: el.clientHeight || 132,
+      layout: { background: { color: "transparent" }, textColor: css("--muted"), attributionLogo: false, fontFamily: "IBM Plex Mono" },
+      grid: { vertLines: { visible: false }, horzLines: { color: css("--line") } }, rightPriceScale: { visible: true, borderVisible: false },
+      timeScale: { visible: true, borderVisible: false, timeVisible: false }, crosshair: { vertLine: { color: css("--line-strong") }, horzLine: { visible: false } },
+      handleScroll: false, handleScale: false });
+    const opts = { lineWidth: 2, priceLineVisible: false, lastValueVisible: true };
     state.charts.miniSeries = state.charts.mini.addSeries ? state.charts.mini.addSeries(LightweightCharts.AreaSeries, opts) : state.charts.mini.addAreaSeries(opts);
     new ResizeObserver(() => state.charts.mini.applyOptions({ width: el.clientWidth })).observe(el);
   }
-  state.charts.miniSeries.applyOptions({ lineColor: css("--ink") });
+  state.charts.mini.applyOptions({ layout: { textColor: css("--muted") }, grid: { horzLines: { color: css("--line") } } });
+  const last = candles[candles.length - 1].close;
+  state.charts.miniSeries.applyOptions({ lineColor: col, topColor: col + "40", bottomColor: col + "00",
+    priceFormat: { type: "price", precision: last < 100 ? 3 : (last < 10000 ? 2 : 0), minMove: last < 100 ? 0.001 : (last < 10000 ? 0.01 : 1) } });
   state.charts.miniSeries.setData(candles.map((c) => ({ time: c.time, value: c.close })));
   state.charts.mini.timeScale().fitContent();
 }
@@ -222,10 +257,10 @@ function drawCalib(cal) {
   if (state.charts.calib) state.charts.calib.destroy();
   state.charts.calib = new Chart($("#calibChart"), { type: "bar",
     data: { labels: cal.buckets.map((b, i) => (["lowest predicted", "low", "middle", "high", "highest predicted"][i] || "q" + (i + 1)) + " (n=" + b.n + ")"),
-      datasets: [{ label: "Predicted (bps)", data: cal.buckets.map((b) => b.predicted_bps), backgroundColor: css("--faint") },
-                 { label: "Realised (bps)", data: cal.buckets.map((b) => b.realised_bps), backgroundColor: cal.buckets.map((b) => b.realised_bps >= 0 ? css("--allow") : css("--block")) }] },
+      datasets: [{ label: "Predicted (bps)", data: cal.buckets.map((b) => b.predicted_bps), backgroundColor: hexOf("--accent") + "55", borderRadius: 4, maxBarThickness: 34 },
+                 { label: "Realised (bps)", data: cal.buckets.map((b) => b.realised_bps), backgroundColor: cal.buckets.map((b) => b.realised_bps >= 0 ? hexOf("--allow") + "CC" : hexOf("--block") + "CC"), borderRadius: 4, maxBarThickness: 34 }] },
     options: { responsive: true, maintainAspectRatio: false, animation: false,
-      plugins: { legend: { position: "top", align: "end", labels: { boxWidth: 10 } },
+      plugins: { legend: { position: "bottom", align: "start" },
         tooltip: { callbacks: { afterLabel: (c) => { const b = cal.buckets[c.dataIndex]; return `n=${b.n} · SE ${b.se_bps} bps · win ${Math.round(b.win_rate * 100)}%`; } } } },
       scales: { y: { ticks: { callback: (v) => v + " bps" } }, x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: false } } } } });
 }
@@ -269,10 +304,10 @@ function drawDepth(d) {
   if (state.charts.depth) state.charts.depth.destroy();
   state.charts.depth = new Chart(el, { type: "line", plugins: [ann],
     data: { datasets: [
-      { label: "Bids (cumulative)", data: bids, stepped: true, borderColor: css("--allow"), backgroundColor: "transparent", pointRadius: 0, borderWidth: side === "sell" ? 2.5 : 1.2 },
-      { label: "Asks (cumulative)", data: asks, stepped: true, borderColor: css("--block"), backgroundColor: "transparent", pointRadius: 0, borderWidth: side === "buy" ? 2.5 : 1.2 }] },
+      { label: "Bids (cumulative)", data: bids, stepped: true, borderColor: hexOf("--allow"), backgroundColor: fade(hexOf("--allow"), 0.2), fill: "origin", pointRadius: 0, borderWidth: side === "sell" ? 2.25 : 1.25 },
+      { label: "Asks (cumulative)", data: asks, stepped: true, borderColor: hexOf("--block"), backgroundColor: fade(hexOf("--block"), 0.2), fill: "origin", pointRadius: 0, borderWidth: side === "buy" ? 2.25 : 1.25 }] },
     options: { responsive: true, maintainAspectRatio: false, animation: false, parsing: false,
-      plugins: { legend: { position: "top", align: "end", labels: { boxWidth: 10 } } },
+      plugins: { legend: { position: "bottom", align: "start" } },
       scales: { x: { type: "linear", ticks: { maxTicksLimit: 5, callback: (v) => fmt(v, 0) } },
         y: { type: "logarithmic", min: 1, title: { display: true, text: "contracts (log)" }, ticks: { callback: (v) => [1, 10, 100, 1000, 10000, 100000, 1000000].includes(v) ? v.toLocaleString() : "" } } } } });
   const visible = side === "buy" ? ca : cb;
@@ -529,21 +564,50 @@ async function loadValue() {
 }
 function chartDefaults() {
   Chart.defaults.font.family = "IBM Plex Mono, ui-monospace, Consolas, monospace";
-  Chart.defaults.font.size = 12;
+  Chart.defaults.font.size = 11.5;
   Chart.defaults.color = css("--muted");
   Chart.defaults.borderColor = css("--line");
+  const tt = Chart.defaults.plugins.tooltip;
+  Object.assign(tt, { backgroundColor: "#111113", titleColor: "#F4F4F5", bodyColor: "#D4D4D8", borderColor: "#2A2A2E", borderWidth: 1,
+    padding: 10, cornerRadius: 7, usePointStyle: true, boxWidth: 8, boxHeight: 8, boxPadding: 4,
+    titleFont: { family: "IBM Plex Sans", size: 12, weight: "600" }, bodyFont: { family: "IBM Plex Mono", size: 11.5 } });
+  Object.assign(Chart.defaults.plugins.legend.labels, { usePointStyle: true, pointStyle: "rect", boxWidth: 8, boxHeight: 8, padding: 14 });
+  if (!state.legendPatched) {           // solid square markers even when a dataset's fill is a gradient
+    const orig = Chart.defaults.plugins.legend.labels.generateLabels;
+    Chart.defaults.plugins.legend.labels.generateLabels = function (chart) {
+      return orig.call(this, chart).map((l) => {
+        const ds = chart.data.datasets[l.datasetIndex] || {};
+        const solid = typeof ds.borderColor === "string" ? ds.borderColor : l.strokeStyle;
+        return { ...l, fillStyle: solid, strokeStyle: solid, lineWidth: 0 };
+      });
+    };
+    state.legendPatched = true;
+  }
 }
+/** Soft vertical gradient fill under a line (Matrices / Stocks style). */
+function fade(hex, strength = 0.28) {
+  return (ctx) => {
+    const area = ctx.chart.chartArea;
+    if (!area) return "transparent";
+    const g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+    const a = Math.round(strength * 255).toString(16).padStart(2, "0");
+    g.addColorStop(0, hex + a); g.addColorStop(1, hex + "00");
+    return g;
+  };
+}
+const hexOf = (v) => { const c = css(v); return /^#[0-9a-f]{6}$/i.test(c) ? c : "#5B57D9"; };
+
 function drawSurvival(b) {
   if (!window.Chart) return;
   chartDefaults();
   const data = { labels: b.days_grid.map((d) => "day " + d), datasets: [
-    { label: "With Sentinel", data: b.with.survival_curve, borderColor: css("--allow"), backgroundColor: css("--allow"), borderWidth: 2.5, pointRadius: 0, tension: .2 },
-    { label: "Without (today)", data: b.without.survival_curve, borderColor: css("--block"), backgroundColor: css("--block"), borderWidth: 2, borderDash: [5, 4], pointRadius: 0, tension: .2 }] };
+    { label: "With Sentinel", data: b.with.survival_curve, borderColor: hexOf("--allow"), backgroundColor: hexOf("--allow"), fill: { target: 1, above: hexOf("--allow") + "2E", below: hexOf("--block") + "2E" }, borderWidth: 2.25, pointRadius: 0, pointHoverRadius: 4, tension: .3 },
+    { label: "Without (today)", data: b.without.survival_curve, borderColor: hexOf("--block"), backgroundColor: hexOf("--block"), fill: false, borderWidth: 1.75, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 4, tension: .3 }] };
   if (state.charts.surv) { state.charts.surv.data = data; state.charts.surv.update(); return; }
   state.charts.surv = new Chart($("#survivalChart"), { type: "line", data, options: { responsive: true, maintainAspectRatio: false, animation: false,
     interaction: { mode: "index", intersect: false },
-    plugins: { legend: { position: "top", align: "end", labels: { boxWidth: 14, boxHeight: 2 } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.parsed.y}% still trading` } },
-      title: { display: true, text: "Share of bot users still trading", align: "start", color: css("--text"), font: { family: "IBM Plex Sans, system-ui, sans-serif", size: 13, weight: "600" } } },
+    plugins: { legend: { position: "bottom", align: "start" }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${c.parsed.y}% still trading` } },
+      title: { display: true, text: "Share of bot users still trading", align: "start", color: css("--text"), padding: { bottom: 14 }, font: { family: "IBM Plex Sans, system-ui, sans-serif", size: 13, weight: "600" } } },
     scales: { y: { min: 0, max: 100, ticks: { callback: (v) => v + "%" } }, x: { ticks: { maxTicksLimit: 7 }, grid: { display: false } } } } });
 }
 
@@ -568,12 +632,12 @@ function drawReplay(r) {
   chartDefaults();
   const labels = r.curve.t.map((t) => new Date(t * 1000).toISOString().slice(0, 10));
   const data = { labels, datasets: [
-    { label: "With Sentinel", data: r.curve.with, borderColor: css("--allow"), backgroundColor: css("--allow"), borderWidth: 2.5, pointRadius: 0 },
-    { label: "Without", data: r.curve.without, borderColor: css("--block"), backgroundColor: css("--block"), borderWidth: 2, borderDash: [5, 4], pointRadius: 0 }] };
+    { label: "With Sentinel", data: r.curve.with, borderColor: hexOf("--allow"), backgroundColor: hexOf("--allow"), fill: { target: 1, above: hexOf("--allow") + "2E", below: hexOf("--block") + "2E" }, borderWidth: 2.25, pointRadius: 0, pointHoverRadius: 4, tension: .25 },
+    { label: "Without", data: r.curve.without, borderColor: hexOf("--block"), backgroundColor: hexOf("--block"), fill: false, borderWidth: 1.75, borderDash: [5, 4], pointRadius: 0, pointHoverRadius: 4, tension: .25 }] };
   if (state.charts.rep) { state.charts.rep.data = data; state.charts.rep.update(); return; }
   state.charts.rep = new Chart($("#replayChart"), { type: "line", data, options: { responsive: true, maintainAspectRatio: false, animation: false,
     interaction: { mode: "index", intersect: false },
-    plugins: { legend: { position: "top", align: "end", labels: { boxWidth: 14, boxHeight: 2 } }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${usd(c.parsed.y)}` } },
+    plugins: { legend: { position: "bottom", align: "start" }, tooltip: { callbacks: { label: (c) => `${c.dataset.label}: ${usd(c.parsed.y)}` } },
       title: { display: true, text: "Cumulative P&L, walk-forward (backtest, simulated)", align: "start", color: css("--text"), font: { family: "IBM Plex Sans, system-ui, sans-serif", size: 13, weight: "600" } } },
     scales: { y: { ticks: { callback: (v) => usd(v) } }, x: { ticks: { maxTicksLimit: 6 }, grid: { display: false } } } } });
 }
@@ -900,6 +964,7 @@ function init() {
     const b = e.target.closest("button[data-sym]"); if (!b) return;
     state.symbol = b.dataset.sym; state.scenario = "live";
     $$("#symTabs button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", x === b ? "true" : "false"); });
+    loadWatch();
     $("#tSym").textContent = state.symbol; $("#tLimit").value = ""; $("#tSL").value = ""; $("#tTP").value = "";
     loadMarket().then(() => { updateNotional(); previewTicket(); }); loadContract(); if (!$("#pane-replay").hidden) loadReplay();
   });
@@ -937,13 +1002,14 @@ function init() {
   (async () => {
     await loadStatus();
     await loadMarket(); loadContract(); loadLog(); loadValue(); loadBench();
-    updateNotional(); loadDesk(); previewTicket();
+    updateNotional(); loadDesk(); previewTicket(); loadWatch();
     if (state.status && state.status.controls) {
       const m = state.status.controls.webhook_mode;
       state.mode = m; $$("#modeSeg button").forEach((x) => { const on = x.dataset.mode === m; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
     }
   })();
   setInterval(loadMarket, 15000);
+  setInterval(loadWatch, 20000);
   setInterval(loadDesk, 12000);
   setInterval(loadStatus, 30000);
 }
