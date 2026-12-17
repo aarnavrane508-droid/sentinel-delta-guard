@@ -130,6 +130,10 @@ if __name__ == "__main__":
         if check:
             if not path.exists() or path.read_text(encoding="utf-8") != text:
                 stale.append(str(path.relative_to(ROOT)))
+                if len(stale) == 1 and path.exists():
+                    import difflib  # noqa: PLC0415
+                    print("".join(list(difflib.unified_diff(path.read_text(encoding="utf-8").splitlines(True),
+                                                            text.splitlines(True), "committed", "generated"))[:40]))
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding="utf-8")
