@@ -407,7 +407,8 @@ function renderOrderPanel(d) {
   const keys = state.status && state.status.api_key_configured;
   if (d.is_replay) { box.innerHTML = `<div class="empty">This was a historical replay. Replays are paper-only; choose <b>Live now</b> in step 2 to send an order.</div>`; return; }
   if (d.action === "BLOCK") {
-    box.innerHTML = `<div class="err-box"><b>Blocked:</b> nothing will be sent to Delta. ${d.fail_closed ? "Sentinel failed closed on a system check." : "There is no override for a blocked order."}</div>`; return;
+    box.innerHTML = `<div class="err-box"><b>Blocked:</b> nothing will be sent to Delta${d.fail_closed ? ": Sentinel failed closed on a system check." : "."}</div>${whyHtml(d.explanation)}<div id="orderOverride"></div>`;
+    renderOverride($("#orderOverride"), d, () => { loadDesk(); loadLog(); }); return;
   }
   box.innerHTML = `
     <div class="sizes" style="margin-bottom:12px"><div class="to"><small>Will send</small><b>${esc(d.approved.side)} ${d.approved.size} ${esc(d.symbol)}</b></div>
@@ -619,6 +620,53 @@ async function loadLog() {
 }
 
 
+/* ── structured why + override ───────────────────────── */
+function whyHtml(ex) {
+  if (!ex) return "";
+  const failed = ex.failed.map((f) => `<li><b>${esc(f.check)}</b>: <span class="v">${esc(f.value)}</span> · limit ${esc(f.limit)}${f.effect ? ` → <b>${esc(f.effect)}</b>` : ""}</li>`).join("");
+  const fixes = ex.fixes.map((f) => `<li>${esc(f)}</li>`).join("");
+  return (failed ? `<ul class="why-list">${failed}</ul>` : `<p class="small muted" style="margin:6px 0 0">All ${ex.passed.length} applicable checks passed.</p>`)
+    + (fixes && ex.verdict !== "ALLOW" ? `<div class="fixes-h">To get ALLOW</div><ol class="fixes">${fixes}</ol>` : "");
+}
+
+function renderOverride(box, d, after) {
+  const ex = d.explanation;
+  if (!ex || !box) return;
+  if (!ex.can_override) {
+    box.innerHTML = d.action === "BLOCK" ? `<p class="small muted">${esc(ex.override_reason)}</p>` : "";
+    return;
+  }
+  box.innerHTML = `<button type="button" class="btn link" data-ov-open>Override Sentinel and send the original ${esc(d.requested.size)} @ ${esc(d.requested.leverage)}×…</button>`;
+  box.querySelector("[data-ov-open]").addEventListener("click", () => {
+    box.innerHTML = `<div class="override-box" role="alertdialog" aria-labelledby="ovh-${esc(d.decision_id)}">
+      <h4 id="ovh-${esc(d.decision_id)}">⚠ Security notice: you are overriding Sentinel</h4>
+      <p>Sentinel ${d.action === "BLOCK" ? "rejected" : "reduced"} this order because:</p>
+      <ul>${ex.override_risks.map((r) => `<li>${esc(r)}</li>`).join("")}</ul>
+      <p>If you continue, the <b>original order (${esc(d.requested.side)} ${esc(d.requested.size)} ${esc(d.symbol)} @ ${esc(d.requested.leverage)}×)</b> is sent to Delta on your account. Sentinel will not protect this trade, losses can exceed what Sentinel allowed, and leveraged positions can be liquidated.</p>
+      <p class="small">Overrides are logged with your acknowledgement and tracked in your trade journal, so you can see later whether they helped. Limit: 5 per hour. Safety blocks (duplicate or stale alerts, missing data, kill switch, fat-finger prices) can never be overridden. This is not investment advice.</p>
+      <label><input type="checkbox" data-ov-ack> I understand the risks above and take responsibility for this trade.</label>
+      <label class="field" style="display:block">Type <b class="mono">OVERRIDE</b> to confirm<input type="text" data-ov-text autocomplete="off" maxlength="20"></label>
+      <label class="field" style="display:block">Why are you overriding? <span class="hint">optional, saved to your journal</span><input type="text" data-ov-reason maxlength="300"></label>
+      <button type="button" class="btn danger-solid" data-ov-send disabled>Send ${esc(d.requested.size)} anyway</button>
+      <button type="button" class="btn small ghost" data-ov-cancel style="margin-top:6px">Keep Sentinel's decision</button>
+      <div data-ov-out aria-live="polite"></div></div>`;
+    const ack = box.querySelector("[data-ov-ack]"), txt = box.querySelector("[data-ov-text]"), send = box.querySelector("[data-ov-send]");
+    const gate = () => { send.disabled = !(ack.checked && txt.value.trim().toUpperCase() === "OVERRIDE"); };
+    ack.addEventListener("change", gate); txt.addEventListener("input", gate);
+    box.querySelector("[data-ov-cancel]").addEventListener("click", () => renderOverride(box, d, after));
+    send.addEventListener("click", async () => {
+      send.disabled = true;
+      const out = box.querySelector("[data-ov-out]");
+      try {
+        const r = await api("/api/v1/override", { decision_id: d.decision_id, acknowledgement: txt.value, reason: box.querySelector("[data-ov-reason]").value });
+        out.innerHTML = r.idempotent ? `<p class="small">${esc(r.message)}</p>`
+          : `<p class="small"><b>Override sent.</b> ${r.legs.map((l) => l.order ? `#${esc(l.order.id)} ${esc(l.order.side)} ${esc(l.order.size)} → ${esc(l.order.state)}` : esc(l.kind)).join(" · ")}. Overrides this hour: ${esc(r.override.overrides_last_hour)}/${esc(r.override.limit_per_hour)}.</p>`;
+        if (after) after();
+      } catch (e) { out.innerHTML = errBox(e, "Override not sent"); gate(); }
+    });
+  });
+}
+
 /* ── trade desk ─────────────────────────────────────── */
 state.t = { side: "buy", otype: "market_order", decision: null, at: 0, equitySet: false };
 const num = (id) => { const v = parseFloat($(id).value); return Number.isFinite(v) && v > 0 ? v : null; };
@@ -652,13 +700,13 @@ const previewTicket = debounce(async () => {
     if (seq !== tSeq) return;
     state.t.decision = d; state.t.at = Date.now();
     state.decision = d; renderDecision(d); renderOrderPanel(d);
-    const reasons = d.checks.filter((c) => c.status === "warn" || c.status === "fail").slice(0, 3)
-      .map((c) => `<li><b>${esc(c.name)}:</b> ${esc(c.effect || c.summary)}</li>`).join("");
     const send = d.action === "BLOCK" ? "will send nothing to Delta"
       : `will send <b>${d.approved.size}</b> @ ${d.approved.leverage}×` + (d.reduce_size ? ` (${d.reduce_size} closes your position, reduce-only)` : "");
     box.innerHTML = `<div class="pv-top"><span class="tag ${esc(d.action)}">${GLYPH[d.action]} ${esc(d.action)}</span>
-      <span>Sentinel ${send}</span></div>${reasons ? `<ul>${reasons}</ul>` : ""}
+      <span>Sentinel ${send}</span></div>
+      <p class="small" style="margin:6px 0 0">${esc(d.explanation.headline)}</p>${whyHtml(d.explanation)}
       <a href="#s3">Full receipt and seven checks ↓</a>`;
+    renderOverride($("#tOverride"), d, () => { setTimeout(loadDesk, 1500); loadLog(); });
     const verb = b.side === "buy" ? "Buy" : "Sell", type = b.order_type === "limit_order" ? `Limit ${fmt(b.limit_price, 2)}` : "Market";
     btn.className = "btn place " + b.side;
     if (d.action === "BLOCK") { btn.textContent = "Blocked by Sentinel"; btn.disabled = true; }
@@ -681,7 +729,7 @@ async function placeTicket() {
       const parts = r.legs.map((l) => l.kind === "position_bracket"
         ? `SL/TP on position: ${l.status === "placed" ? "placed" : esc(l.error)}`
         : `${esc(l.kind)} #${esc((l.order || {}).id)} ${esc((l.order || {}).side)} ${esc((l.order || {}).size)} → ${esc((l.order || {}).state)}`);
-      out.innerHTML = `<span class="ok-box" style="display:block">Delta accepted: ${parts.join(" · ")}. <a href="${esc((state.trades || {}).portal || "https://demo.delta.exchange")}" target="_blank" rel="noopener noreferrer">See it on Delta ↗</a></span>`;
+      out.innerHTML = `<span class="ok-box" style="display:block">Delta accepted: ${parts.join(" · ")}. Tracked in your trade journal below.</span>`;
     }
     state.t.decision = null;
     setTimeout(loadDesk, 1500); loadLog();
@@ -691,31 +739,41 @@ async function placeTicket() {
 
 async function loadDesk() {
   try {
-    const [acct, orders, trades] = await Promise.all([api("/api/v1/account"), api("/api/v1/orders/open"), api("/api/v1/trades")]);
-    state.trades = trades;
+    const [acct, orders, journal] = await Promise.all([api("/api/v1/account"), api("/api/v1/orders/open"), api("/api/v1/journal")]);
+    state.journal = journal;
+    const marks = journal.marks || {}, cvs = { BTCUSD: 0.001, ETHUSD: 0.01 };
     if (!acct.api_key_configured) { $("#tAcct").textContent = "No Delta API key on the server: orders are disabled (checks still work)."; }
     else if (acct.error) { $("#tAcct").textContent = acct.error; }
     else {
       $("#tAcct").innerHTML = `Delta <b>${esc(acct.env)}</b> wallet: <b class="mono">${usd(acct.equity_usd, 2)}</b> · orders are real ${esc(acct.env)} orders`;
       if (!state.t.equitySet && acct.equity_usd) { $("#equity").value = Math.round(acct.equity_usd * 100) / 100; state.t.equitySet = true; previewTicket(); }
     }
-    if (trades.portal) $("#portalLink").href = trades.portal;
     const pos = acct.positions || [];
     $("#posTable tbody").innerHTML = pos.length ? pos.map((p) => `<tr><td class="mono">${esc(p.symbol)}</td>
       <td class="mono ${p.size > 0 ? "long" : "short"}">${p.size > 0 ? "+" : ""}${p.size} ${p.size > 0 ? "long" : "short"}</td>
       <td class="mono">${p.entry_price ? fmt(p.entry_price, 2) : "—"}</td><td class="mono">${p.liquidation_price ? fmt(p.liquidation_price, 1) : "—"}</td>
+      <td class="mono">${(() => { if (!p.entry_price || !marks[p.symbol]) return "—"; const v = (marks[p.symbol] - p.entry_price) * p.size * (cvs[p.symbol] || 0); return `<span class="${v >= 0 ? "up" : "down"}">${usd(v, 2)}</span>`; })()}</td>
       <td><div class="row-actions"><button type="button" class="btn small" data-protect="${esc(p.symbol)}" data-size="${p.size}">Protect</button>
       <button type="button" class="btn small danger" data-close="${esc(p.symbol)}" data-size="${p.size}">Close</button></div></td></tr>`).join("")
-      : `<tr><td colspan="5" class="muted small">No open positions.</td></tr>`;
+      : `<tr><td colspan="6" class="muted small">No open positions.</td></tr>`;
     $("#ordTable tbody").innerHTML = orders.length ? orders.map((o) => `<tr><td class="mono">#${esc(o.id)}<div class="small muted">${esc(o.product_symbol)}</div></td>
       <td class="mono ${o.side === "buy" ? "long" : "short"}">${esc(o.side)} ${esc(o.size)}${o.reduce_only ? " · reduce" : ""}</td>
       <td class="mono small">${esc(o.stop_order_type ? o.stop_order_type.replace("_order", "").replace("_", "-") + " " + (o.stop_price || "") : (o.order_type || "").replace("_order", "") + " " + (o.limit_price || ""))}${o.bracket_stop_loss_price ? `<div class="muted">SL ${esc(o.bracket_stop_loss_price)} · TP ${esc(o.bracket_take_profit_price || "—")}</div>` : ""}</td>
       <td><button type="button" class="btn small" data-cancel="${esc(o.id)}" data-sym="${esc(o.product_symbol)}">Cancel</button></td></tr>`).join("")
       : `<tr><td colspan="4" class="muted small">No open orders.</td></tr>`;
-    const fills = (trades.fills || []).slice(0, 8);
-    $("#fillTable tbody").innerHTML = fills.length ? fills.map((f) => `<tr><td class="mono">#${esc(f.order_id)}<div class="small muted">${esc(f.product_symbol)}</div></td>
-      <td class="mono ${f.side === "buy" ? "long" : "short"}">${esc(f.side)} ${esc(f.size)}</td><td class="mono">${esc(f.price)}</td><td class="small">${esc(f.role)}</td></tr>`).join("")
-      : `<tr><td colspan="4" class="muted small">No fills yet.</td></tr>`;
+    const sm = journal.summary || {};
+    const pnl = (v) => `<span class="${v >= 0 ? "up" : "down"}">${usd(v, 2)}</span>`;
+    $("#jSummary").innerHTML = `<div>Allowed / resized<b>${(sm.allowed || 0) + (sm.resized || 0)}</b></div><div>Blocked<b>${sm.blocked || 0}</b></div>
+      <div>If blocked trades were taken<b>${pnl(sm.blocked_paper_pnl || 0)}</b></div><div>Overrides (${sm.overridden || 0}) P&amp;L<b>${pnl(sm.override_pnl || 0)}</b></div>`;
+    const rows = (journal.entries || []).slice(0, 12);
+    $("#journalTable tbody").innerHTML = rows.length ? rows.map((e) => {
+      const t = new Date(e.time * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      const tag = e.status === "overridden" ? `<span class="tag OVERRIDDEN">⚠ OVERRIDDEN</span>` : `<span class="tag ${esc(e.verdict)}">${GLYPH[e.verdict]} ${esc(e.verdict)}</span>`;
+      const ids = e.legs.map((l) => `#${esc(l.delta_order_id || "—")}${l.reduce_only ? " (reduce)" : ""} ${esc(l.state || "")}`).join("<br>");
+      const v = e.mtm_pnl_usd !== null ? pnl(e.mtm_pnl_usd) : (e.paper_pnl_usd !== null ? `${pnl(e.paper_pnl_usd)}<div class="small muted">if taken</div>` : "—");
+      return `<tr><td class="mono small">${t}</td><td class="mono"><span class="${e.side === "buy" ? "long" : "short"}">${esc(e.side)} ${esc(e.requested)}</span> ${esc(e.symbol)}<div class="small muted">${esc(e.source)}</div></td>
+        <td>${tag}<div class="small muted">${esc(e.headline)}</div></td><td class="mono small">${esc(e.status)}${ids ? "<br>" + ids : ""}</td><td class="mono">${v}</td></tr>`;
+    }).join("") : `<tr><td colspan="5" class="muted small">No trades yet.</td></tr>`;
   } catch (e) { $("#tAcct").textContent = e.message; }
 }
 

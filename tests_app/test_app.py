@@ -265,3 +265,44 @@ def test_simulated_tradingview_alert_executes_through_webhook_handler(tmp_path):
                                                   "mode": "observe", "execute": True}).json()
     assert r["action"] == "ALLOW" and r["execution"]["legs"][0]["order"]["state"] == "closed"
     assert len(fake.orders) == 1
+
+
+def test_override_flow_and_journal(tmp_path):
+    c, fake, _ = make_client(tmp_path)
+    d = c.post("/api/v1/check", json={"size": 400, "leverage": 100, "equity_usd": 500}).json()
+    ex = d["explanation"]
+    assert d["action"] in ("BLOCK", "RESIZE") and ex["can_override"] and ex["failed"] and ex["fixes"]
+    bad = c.post("/api/v1/override", json={"decision_id": d["decision_id"], "acknowledgement": "yes"})
+    assert bad.status_code == 409 and fake.orders == []
+    ok = c.post("/api/v1/override", json={"decision_id": d["decision_id"], "acknowledgement": "OVERRIDE", "reason": "test"})
+    assert ok.status_code == 200, ok.text
+    assert sum(o["size"] for o in fake.orders) == 400                           # original size, never more
+    again = c.post("/api/v1/override", json={"decision_id": d["decision_id"], "acknowledgement": "OVERRIDE"}).json()
+    assert again.get("idempotent") is True and len(fake.orders) == 1             # one alert -> one order
+    j = c.get("/api/v1/journal").json()
+    e = next(x for x in j["entries"] if x["decision_id"] == d["decision_id"])
+    assert e["status"] == "overridden" and e["legs"] and e["override"]["risks"]
+    assert j["summary"]["overridden"] == 1
+
+
+def test_override_refused_for_safety_blocks_and_bots(tmp_path):
+    c, fake, _ = make_client(tmp_path)
+    c.post("/api/v1/controls", json={"kill_switch": True})
+    d = c.post("/api/v1/check", json={"size": 1, "leverage": 2}).json()
+    r = c.post("/api/v1/override", json={"decision_id": d["decision_id"], "acknowledgement": "OVERRIDE"})
+    assert r.status_code == 409 and fake.orders == []
+    c.post("/api/v1/controls", json={"kill_switch": False})
+    w = c.post(f"/webhook/{TOKEN}", json={"symbol": "BTCUSD", "side": "buy", "qty": "400", "leverage": "100",
+                                          "strategy": "ema_21_55", "trigger_time": str(int(time.time()))}).json()
+    r2 = c.post("/api/v1/override", json={"decision_id": w["decision_id"], "acknowledgement": "OVERRIDE"})
+    assert r2.status_code == 403 and r2.json()["error"]["code"] == "OVERRIDE_NOT_ALLOWED"
+
+
+def test_override_rate_limit(tmp_path):
+    c, fake, svc = make_client(tmp_path)
+    svc.OVERRIDE_LIMIT_PER_HOUR = 2
+    codes = []
+    for _ in range(3):
+        d = c.post("/api/v1/check", json={"size": 300, "leverage": 100, "equity_usd": 300}).json()
+        codes.append(c.post("/api/v1/override", json={"decision_id": d["decision_id"], "acknowledgement": "OVERRIDE"}).status_code)
+    assert codes == [200, 200, 429]

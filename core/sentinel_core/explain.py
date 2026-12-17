@@ -138,3 +138,87 @@ def protection_receipt(p: ProtectionPlan, lang: str = "en") -> str:
     }.get(lang, f"Hedge. A 1-in-20 move over the next {p.horizon_hours:g}h could cost ${p.var95_usd:,.2f}, more than your "
                 f"${p.risk_budget_usd:,.2f} budget. Sentinel prepared a reduce-only {h.side} of {h.size} contracts, leaving "
                 f"{abs(p.remaining_size)} contracts in your {side} so the worst case fits the budget.")
+
+
+# --------------------------------------------------------------------------- structured explanation
+# Blocks the trader may override after an explicit, logged acknowledgement (the risk is theirs).
+OVERRIDABLE_CODES = frozenset({
+    "REGIME_EDGE_NEGATIVE", "REGIME_EDGE_WEAK", "REGIME_WARMUP", "REGIME_UNDEFINED", "DRIFT_WARNING", "DRIFT_ALARM",
+    "RISK_BUDGET_EXCEEDED", "POSITION_STACKING", "LIQ_DISTANCE_TOO_SMALL", "MARGIN_INSUFFICIENT", "SLIPPAGE_TOO_HIGH",
+    "FUNDING_EXPENSIVE", "MODE_RESIZE_ONLY",
+})
+# Safety blocks that can never be overridden.
+NON_OVERRIDABLE = {
+    "ALERT_DUPLICATE": "this alert was already handled; a second order is never created",
+    "ALERT_STALE": "the alert is too old; its price is no longer valid",
+    "DATA_UNAVAILABLE": "live market data is unavailable",
+    "DATA_STALE": "live market data is stale",
+    "KILL_SWITCH_ACTIVE": "the global kill switch is on",
+    "INPUT_INVALID": "the order itself is invalid",
+    "GUARD_TIMEOUT": "the guard timed out",
+    "PRICE_FAT_FINGER": "the limit price is too far from the market",
+    "BRACKET_INVALID": "the stop-loss / take-profit are on the wrong side",
+}
+
+
+def _fix_for(c: Any) -> str | None:
+    n = c.numbers or {}
+    return {
+        "RISK_BUDGET_EXCEEDED": ((f"Reduce size to {n.get('cap')} contracts, set a closer stop-loss, or raise your risk % "
+                                  if n.get("cap") else "Even 1 contract is over budget: set a closer stop-loss, raise your risk %, "
+                                  "or add equity ")
+                                 + f"(a normal adverse move would cost ${n.get('loss_at_stop', 0):,.2f} vs your "
+                                 f"${n.get('max_loss', 0):,.2f} limit)."),
+        "POSITION_STACKING": (f"You already hold {n.get('existing_same_side')} contracts on this side: "
+                              + (f"size ≤ {n.get('cap')}" if n.get("cap") else "close some of that position first")
+                              + " to stay inside your risk budget."),
+        "LIQ_DISTANCE_TOO_SMALL": f"Use at most {n.get('safe_leverage')}× leverage today.",
+        "MARGIN_INSUFFICIENT": f"Size ≤ {n.get('margin_cap')} contracts at a safe leverage, or add margin.",
+        "SLIPPAGE_TOO_HIGH": f"Size ≤ {n.get('cap')} contracts for the live book, use a limit order, or raise the slippage limit.",
+        "FUNDING_EXPENSIVE": "This side pays heavy funding; consider a shorter hold or smaller size.",
+        "REGIME_EDGE_NEGATIVE": "Wait for a market regime where this strategy has a positive track record.",
+        "REGIME_EDGE_WEAK": "Edge is uncertain here; Sentinel runs it at reduced size.",
+        "REGIME_WARMUP": "Not enough closed trades yet; size is halved until the record builds up.",
+        "DRIFT_ALARM": "The strategy is paper-only until live results recover (automatic).",
+        "DRIFT_WARNING": "Live results are drifting below the backtest; half size until they recover.",
+    }.get(c.reason_code)
+
+
+def structured(d: Decision) -> dict[str, Any]:
+    """Machine- and human-readable explanation built only from computed numbers (no LLM).
+
+    {verdict, headline, sent, failed:[{check, code, value, limit, effect, why}], passed:[...],
+     fixes:[...], can_override, override_reason}"""
+    failed = [c for c in d.checks if c.status in ("warn", "fail")]
+    passed = [c.name for c in d.checks if c.status == "pass"]
+    codes = set(d.reason_codes)
+    hard = [k for k in codes if k in NON_OVERRIDABLE]
+    soft = [k for k in codes if k in OVERRIDABLE_CODES]
+    reduced = d.action in ("BLOCK", "RESIZE") or d.approved.size < d.requested.size or (
+        d.approved.size and d.approved.leverage < d.requested.leverage)
+    if d.fail_closed or hard:
+        can, why = False, "Cannot be overridden: " + "; ".join(NON_OVERRIDABLE[k] for k in hard or ["DATA_UNAVAILABLE"]) + "."
+    elif not reduced or d.mode in ("observe", "off"):
+        can, why = False, "Nothing to override: the order goes through as requested."
+    elif not soft:
+        can, why = False, "Nothing overridable was triggered."
+    else:
+        can, why = True, ("You may send the original order after acknowledging the risks below. "
+                          "Overrides are logged and tracked.")
+    sentences = [x.strip() for x in d.receipt.replace("] ", "]. ").split(". ") if x.strip()]
+    head = sentences[0].rstrip(".").rstrip("]") + ("]" if sentences[0].startswith("[") else "") + "."
+    if len(head) < 24 and len(sentences) > 1:            # "Blocked." alone says nothing: add the reason
+        head = head + " " + sentences[1].rstrip(".") + "."
+    return {
+        "verdict": d.action, "computed_verdict": d.computed_action, "headline": head,
+        "requested": {"size": d.requested.size, "leverage": d.requested.leverage},
+        "sent": {"size": d.approved.size if d.action != "BLOCK" else 0, "leverage": d.approved.leverage,
+                 "reduce_only_part": d.reduce_size},
+        "primary_reason": d.binding_check or None,
+        "failed": [{"check": c.name, "code": c.reason_code, "value": c.summary, "limit": c.rule, "effect": c.effect,
+                    "why": c.detail} for c in failed],
+        "passed": passed,
+        "fixes": [f for f in (_fix_for(c) for c in failed) if f],
+        "can_override": can, "override_reason": why,
+        "override_risks": [f"{c.name}: {c.summary} (limit {c.rule})" for c in failed if c.reason_code in OVERRIDABLE_CODES],
+    }

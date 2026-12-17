@@ -13,11 +13,12 @@ from typing import Any
 
 from sentinel_core import (
     STRATEGIES, Alert, GuardMode, InvariantViolation, OrderExecutor, OrderIntent, Position, PreTradeGuard,
-    approve_close, approve_hedge, approve_legs, assess_position, receipt, replay, to_dict,
+    approve_close, approve_hedge, approve_legs, approve_override, assess_position, receipt, replay, to_dict,
 )
 from sentinel_core import cohort as cohort_mod
 from sentinel_core.config import SentinelConfig
-from sentinel_core.explain import protection_receipt
+from sentinel_core.decide import intent_id_for
+from sentinel_core.explain import protection_receipt, structured
 from sentinel_core.market import find_scenarios
 from sentinel_core.radar import risk_radar
 from sentinel_core.replay import edge_calibration, guard_multipliers
@@ -249,6 +250,7 @@ class SentinelService:
                 self._recent.popitem(last=False)
         out = to_dict(d)
         out["receipts"] = {lang: receipt(d, lang) for lang in ("en", "hi", "hinglish")}
+        out["explanation"] = structured(d)
         out["is_replay"] = replay_time is not None
         out["vol_multiplier"] = vol_multiplier
         out["source"] = source
@@ -276,7 +278,7 @@ class SentinelService:
         if time.time() - row["created_at"] > DECISION_MAX_AGE_S:
             raise ServiceError("DECISION_EXPIRED", "This decision is older than 3 minutes; run the check again on fresh data.")
         if d.action == "BLOCK":
-            raise ServiceError("BLOCKED", "Sentinel blocked this order. A blocked order is never sent.", 409)
+            raise ServiceError("BLOCKED", "Sentinel blocked this order, so it is not sent automatically. You can override it from the app with an explicit acknowledgement.", 409)
         if not self.s.has_keys:
             raise ServiceError("NO_API_KEY", "No Delta API key configured. Set DELTA_API_KEY and DELTA_API_SECRET "
                                              "(testnet Demo-account key) and restart.", 400)
@@ -290,13 +292,16 @@ class SentinelService:
             legs = [o for o in legs if o.reduce_only]
             if not legs:
                 raise ServiceError("KILL_SWITCH_ACTIVE", "Global kill switch is on; no new exposure is sent.", 409)
-        # Delta allows one bracket per position: if a position already exists, attach SL/TP to the
-        # position after the entry instead of to the order (bracket_order_position_exists otherwise).
+        return self._send_legs(d, legs)
+
+    def _send_legs(self, d: Decision, legs: list[Any]) -> dict[str, Any]:
+        """Send approved legs in order (reduce-only close first). Delta allows one bracket per position, so
+        with an existing position the SL/TP is attached to the position after the entry."""
         pending_bracket = None
         if d.existing_position != 0:
             import dataclasses as _dc
             for i, o in enumerate(legs):
-                if o.kind == "entry" and (o.stop_loss or o.take_profit):
+                if o.kind in ("entry", "override") and (o.stop_loss or o.take_profit):
                     pending_bracket = (o.stop_loss, o.take_profit)
                     legs[i] = _dc.replace(o, stop_loss=None, take_profit=None)
         results: list[dict[str, Any]] = []
@@ -330,6 +335,120 @@ class SentinelService:
         last = order_legs[-1] if order_legs else {}
         return {"legs": results, "order": {"order": last.get("order")} if last.get("order") else None,
                 "client_order_id": last.get("client_order_id")}
+
+    OVERRIDE_LIMIT_PER_HOUR = 5
+
+    def override(self, decision_id: str, acknowledgement: str, reason: str = "") -> dict[str, Any]:
+        """Trader overrides a BLOCK/RESIZE and sends the original order. Explicit (typed OVERRIDE), logged,
+        rate-limited, still one order per alert, and never for safety blocks."""
+        d, row = self._decision(decision_id)
+        inputs = row.get("inputs", {})
+        if inputs.get("replay_time"):
+            raise ServiceError("REPLAY_PAPER_ONLY", "Replay scenarios are paper-only.")
+        if time.time() - row["created_at"] > DECISION_MAX_AGE_S:
+            raise ServiceError("DECISION_EXPIRED", "This decision is older than 3 minutes; check the order again first.")
+        if inputs.get("alert", {}).get("source") not in ("web", "chaos"):
+            raise ServiceError("OVERRIDE_NOT_ALLOWED", "Only a person in the app can override; bot alerts never can.", 403)
+        if self.controls()["kill_switch"]:
+            raise ServiceError("KILL_SWITCH_ACTIVE", "The kill switch is on; overrides are disabled.", 409)
+        if not self.s.has_keys:
+            raise ServiceError("NO_API_KEY", "No Delta API key configured.")
+        recent = self.store.count_overrides(d.account_id, time.time() - 3600)
+        if recent >= self.OVERRIDE_LIMIT_PER_HOUR:
+            raise ServiceError("OVERRIDE_LIMIT", f"Override limit reached ({self.OVERRIDE_LIMIT_PER_HOUR} per hour). "
+                                                 "Take a break; this limit protects you on bad days.", 429)
+        a = inputs.get("alert", {})
+        try:
+            legs = approve_override(d, self.s.max_order_contracts, acknowledgement, a.get("order_type", "market_order"),
+                                    a.get("limit_price"), a.get("stop_loss"), a.get("take_profit"))
+        except InvariantViolation as e:
+            raise ServiceError("OVERRIDE_REFUSED", str(e), 409) from e
+        info = structured(d)
+        res = self._send_legs(d, legs)
+        self.store.save_override({"decision_id": d.decision_id, "account_id": d.account_id, "alert_id": d.alert_id,
+                                  "symbol": d.symbol, "side": d.requested.side, "requested_size": d.requested.size,
+                                  "sentinel_size": d.approved.size if d.action != "BLOCK" else 0,
+                                  "acknowledgement": acknowledgement.strip().upper(), "reason": reason[:300],
+                                  "risks": info["override_risks"], "result": res})
+        self.sink.emit("order.overridden", {"decision_id": d.decision_id, "from": d.approved.size, "to": d.requested.size,
+                                            "verdict": d.action})
+        res["override"] = {"accepted_risks": info["override_risks"], "overrides_last_hour": recent + 1,
+                           "limit_per_hour": self.OVERRIDE_LIMIT_PER_HOUR}
+        return res
+
+    def journal(self, limit: int = 60) -> dict[str, Any]:
+        """Every live trade decision on OUR platform: verdict, structured reason, orders sent (Delta ids),
+        fill price and mark-to-market P&L; blocked trades get paper P&L; overrides are tracked."""
+        decs = [r for r in self.store.recent_decisions(400) if not (r.get("inputs") or {}).get("replay_time")
+                and (r.get("source") or "") not in ("radar",)]
+        latest: dict[str, dict[str, Any]] = {}
+        for r in decs:                                     # newest first: keep the latest decision per alert
+            key = f"{r['account_id']}|{r['alert_id']}"
+            if key not in latest and not r["decision"].get("fail_closed"):
+                latest[key] = r
+        rows = list(latest.values())[:limit * 4]
+        ids = []
+        for r in rows:
+            base = intent_id_for(r["account_id"], r["alert_id"])
+            ids += [base, base + "r"]
+        intents = self.store.intents(ids)
+        overrides = self.store.overridden_alerts()
+        marks: dict[str, float] = {}
+        for sym in SYMBOLS:
+            try:
+                marks[sym] = float(self.http.ticker(sym)["mark_price"])
+            except DeltaError:
+                pass
+        out, summ = [], {"allowed": 0, "resized": 0, "blocked": 0, "overridden": 0, "override_pnl": 0.0,
+                         "blocked_paper_pnl": 0.0, "executed_pnl": 0.0}
+        for r in rows:
+            d = r["decision"]
+            cv = (r.get("inputs") or {}).get("market", {}).get("contract_value") or 0.0
+            sgn = 1 if d["requested"]["side"] == "buy" else -1
+            base = intent_id_for(r["account_id"], r["alert_id"])
+            legs = []
+            pnl = 0.0
+            filled = False
+            for iid in (base + "r", base):
+                it = intents.get(iid)
+                if not it:
+                    continue
+                o = ((it.get("result") or {}).get("order") or {})
+                avg = float(o["average_fill_price"]) if o.get("average_fill_price") else None
+                kind = ((it.get("payload") or {}).get("order") or {}).get("kind")
+                legs.append({"kind": kind, "delta_order_id": o.get("id"), "state": o.get("state") or it.get("status"),
+                             "size": o.get("size") or it.get("size"), "avg_fill": avg, "reduce_only": bool(it.get("reduce_only"))})
+                if avg and kind != "reduce" and d["symbol"] in marks:
+                    pnl += sgn * (marks[d["symbol"]] - avg) * int(o.get("size") or 0) * cv
+                    filled = True
+            ov = overrides.get(f"{r['account_id']}|{r['alert_id']}")
+            if not legs and not ov and (r.get("source") or "web") == "web":
+                continue                    # an unsent ticket preview is not a trade
+            status = "overridden" if ov else ("sent" if legs else ("blocked" if d["action"] == "BLOCK" else "not sent"))
+            paper = None
+            if d["action"] == "BLOCK" and not legs and d["symbol"] in marks and d["price"]:
+                paper = sgn * (marks[d["symbol"]] - d["price"]) * d["requested"]["size"] * cv
+                summ["blocked_paper_pnl"] += paper
+            summ[{"ALLOW": "allowed", "RESIZE": "resized", "BLOCK": "blocked"}[d["action"]]] += 1
+            if ov:
+                summ["overridden"] += 1
+                summ["override_pnl"] += pnl
+            elif filled:
+                summ["executed_pnl"] += pnl
+            out.append({"time": r["created_at"], "decision_id": r["decision_id"], "symbol": d["symbol"],
+                        "side": d["requested"]["side"], "requested": d["requested"]["size"],
+                        "sentinel_size": d["approved"]["size"], "verdict": d["action"], "mode": d["mode"],
+                        "source": r.get("source"), "status": status, "headline": structured(decision_from_dict(d))["headline"],
+                        "reason_codes": d["reason_codes"], "legs": legs, "entry_price": d["price"],
+                        "mtm_pnl_usd": round(pnl, 2) if filled else None,
+                        "paper_pnl_usd": round(paper, 2) if paper is not None else None,
+                        "override": ov})
+        out = out[:limit]
+        for k in ("override_pnl", "blocked_paper_pnl", "executed_pnl"):
+            summ[k] = round(summ[k], 2)
+        return {"entries": out, "summary": summ, "marks": marks,
+                "label": "Trades sent or overridden, plus every bot / TradingView alert. P&L is mark-to-market at the "
+                         "current mark (testnet); blocked alerts show what they would have made or lost so far (paper)."}
 
     def close_position(self, symbol: str) -> dict[str, Any]:
         """Flatten one instrument with a reduce-only market order (allowed under the kill switch)."""

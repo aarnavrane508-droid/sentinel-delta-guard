@@ -10,7 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from ..services.sentinel import SentinelService, ServiceError
 from .schemas import (
-    CancelIn, ChaosIn, CheckIn, ClosePositionIn, PositionBracketIn, SimulateWebhookIn, ContractIn, ControlsIn, ExecuteIn, ExplainIn, HedgeIn, ProtectIn, ReplayIn, StrategyKey, Symbol,
+    CancelIn, ChaosIn, CheckIn, ClosePositionIn, OverrideIn, PositionBracketIn, SimulateWebhookIn, ContractIn, ControlsIn, ExecuteIn, ExplainIn, HedgeIn, ProtectIn, ReplayIn, StrategyKey, Symbol,
     ValueIn,
 )
 from .security import MAX_WEBHOOK_BYTES, RateLimiter, hmac_ok, token_ok
@@ -52,6 +52,16 @@ def build_router(svc: SentinelService) -> tuple[APIRouter, APIRouter]:
     @v1.post("/execute")
     def execute(body: ExecuteIn) -> dict[str, Any]:
         return svc.execute(body.decision_id)
+
+    @v1.post("/override")
+    def override(body: OverrideIn) -> dict[str, Any]:
+        """Send the original order despite a BLOCK/RESIZE: typed acknowledgement, logged, rate-limited, never
+        for safety blocks, never from bots."""
+        return svc.override(body.decision_id, body.acknowledgement, body.reason)
+
+    @v1.get("/journal")
+    def journal() -> dict[str, Any]:
+        return svc.journal()
 
     @v1.get("/account")
     def account() -> dict[str, Any]:

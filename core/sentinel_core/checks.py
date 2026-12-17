@@ -88,7 +88,8 @@ def check_risk_budget(alert: Alert, m: MarketSnapshot, acct: AccountState, cfg: 
     stack_txt = f" including the {existing} contracts you already hold on this side" if existing else ""
     return CheckResult(
         "risk", "Account risk budget", "pass" if ok else "warn", code,
-        f"${loss:,.2f} at {'your stop' if alert.stop_loss else f'a {stop * 100:.2f}% adverse move'}",
+        f"${loss:,.2f} at {'your stop' if alert.stop_loss else f'a {stop * 100:.2f}% adverse move'}"
+        + (f" (incl. {existing} contracts already held)" if existing else ""),
         f"≤ {acct.risk_pct:g}% of ${acct.equity_usd:,.0f} = ${max_loss:,.2f}",
         "" if ok else f"cap {cap} contracts",
         f"If price hits {stop_txt}, this order{stack_txt} would lose ${loss:,.2f}.",

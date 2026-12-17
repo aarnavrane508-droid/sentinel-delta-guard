@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 (2026-12-17)
+- **Structured explanation** on every decision (`explanation` in `/check`): verdict, headline, failed checks with value / limit / effect, fixes ("To get ALLOW"), passed checks, override eligibility. Deterministic, no LLM.
+- **Override with security notice** (`POST /api/v1/override`): typed `OVERRIDE` acknowledgement, logged (new `overrides` table, migration 2), max 5 per hour, sends the original size (never more, still one order per alert), never for safety blocks, never from bots. Verified live (order 2182421568).
+- **Trade journal** (`GET /api/v1/journal`) on our platform: sent, overridden and blocked bot alerts with Delta ids, fills, mark-to-market P&L, paper P&L for blocked alerts, override P&L. Position P&L column. All links to the Delta website removed.
+- Fix: a stale block in `execute()` would have dropped position brackets after the refactor (caught by lint).
+
 ## 1.2.0 (2026-12-17)
 - **Trade desk** (first section): Buy/Sell ticket (market/limit, SL/TP chips, live notional), live Sentinel preview, positions with Close / Protect, open orders with Cancel, recent Delta fills, Delta portal link; USP strip.
 - **Position-aware engine**: an opposite-side order closes first (reduce-only, always allowed, also under the kill switch); same-side exposure counts against the risk budget; stop-loss defines the risk distance; fat-finger limit and wrong-side bracket blocks (`POSITION_REDUCE`, `POSITION_STACKING`, `PRICE_FAT_FINGER`, `BRACKET_INVALID`).

@@ -362,6 +362,34 @@
         "title": "HedgeIn",
         "type": "object"
       },
+      "OverrideIn": {
+        "additionalProperties": false,
+        "properties": {
+          "acknowledgement": {
+            "maxLength": 20,
+            "title": "Acknowledgement",
+            "type": "string"
+          },
+          "decision_id": {
+            "maxLength": 40,
+            "pattern": "^d_[0-9a-f]{16}$",
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "decision_id",
+          "acknowledgement"
+        ],
+        "title": "OverrideIn",
+        "type": "object"
+      },
       "PositionBracketIn": {
         "additionalProperties": false,
         "properties": {
@@ -1183,6 +1211,29 @@
         ]
       }
     },
+    "/api/v1/journal": {
+      "get": {
+        "operationId": "journal_api_v1_journal_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Journal Api V1 Journal Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Journal",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
     "/api/v1/log": {
       "get": {
         "operationId": "log__api_v1_log_get",
@@ -1368,6 +1419,50 @@
           }
         },
         "summary": "Open Orders",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/override": {
+      "post": {
+        "description": "Send the original order despite a BLOCK/RESIZE: typed acknowledgement, logged, rate-limited, never\nfor safety blocks, never from bots.",
+        "operationId": "override_api_v1_override_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Override Api V1 Override Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Override",
         "tags": [
           "sentinel v1"
         ]

@@ -13,13 +13,14 @@ from __future__ import annotations
 from .config import DEFAULT_CONFIG, ConfigError, SentinelConfig
 from .contract import ContractBundle, build_contract
 from .decide import blocked, decide, decision_id_for, intent_id_for
-from .explain import receipt
+from .explain import receipt, structured
 from .guard import GuardVerdict, OrderExecutor, OrderIntent, PreTradeGuard
 from .protect import assess_position
 from .reasons import REASONS
 from .replay import guard_multipliers, replay
 from .safety import (
-    ApprovedOrder, InvariantViolation, approve_close, approve_entry, approve_hedge, approve_legs, assert_sendable,
+    ApprovedOrder, InvariantViolation, approve_close, approve_entry, approve_hedge, approve_legs, approve_override,
+    assert_sendable,
 )
 from .strategies import STRATEGIES
 from .types import (
@@ -34,6 +35,6 @@ __all__ = [
     "CheckResult", "ConfigError", "ContractBundle", "Decision", "GuardMode", "GuardVerdict", "InvariantViolation",
     "MarketSnapshot", "OrderBook", "OrderExecutor", "OrderIntent", "OrderLeg", "Position", "PreTradeGuard",
     "ProtectionPlan", "RegimeState", "SentinelConfig", "StrategyContract", "TrackRecord", "TradeRecord",
-    "approve_close", "approve_entry", "approve_hedge", "approve_legs", "assert_sendable", "assess_position", "blocked", "build_contract", "decide",
-    "decision_id_for", "intent_id_for", "guard_multipliers", "receipt", "replay", "to_dict", "__version__",
+    "approve_close", "approve_entry", "approve_hedge", "approve_legs", "approve_override", "assert_sendable", "assess_position", "blocked", "build_contract", "decide",
+    "decision_id_for", "intent_id_for", "guard_multipliers", "receipt", "replay", "structured", "to_dict", "__version__",
 ]

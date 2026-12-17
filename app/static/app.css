@@ -346,7 +346,30 @@ table.log { width: 100%; border-collapse: collapse; font-size: var(--t13); }
 }
 @media (max-width: 720px) {
   #posTable th:nth-child(4), #posTable td:nth-child(4), #posTable th:nth-child(3), #posTable td:nth-child(3) { display: none; }
+  #journalTable th:nth-child(1), #journalTable td:nth-child(1) { display: none; }
   .row-actions { flex-direction: column; align-items: stretch; }
   .usp { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .usp span { display: none; }
 }
+
+/* ── structured why, override notice, journal ────────── */
+.why-list { margin: 6px 0 0; padding-left: 0; list-style: none; font-size: var(--t12); }
+.why-list li { padding: 3px 0; border-top: 1px solid var(--line); }
+.why-list li:first-child { border-top: 0; }
+.why-list .v { font-family: var(--mono); }
+.fixes { margin: 6px 0 0; padding-left: 18px; font-size: var(--t12); }
+.fixes-h { font-size: var(--t12); font-weight: 600; margin-top: 8px; }
+.btn.link { background: none; border: 0; padding: 4px 0; color: var(--block); text-decoration: underline; font-size: var(--t12); }
+.override-box { border: 2px solid var(--block); background: var(--block-bg); border-radius: var(--r-ctl); padding: var(--s3); font-size: var(--t13); margin-top: var(--s2); }
+.override-box h4 { margin: 0 0 6px; font-size: var(--t13); color: var(--block); display: flex; gap: 6px; align-items: center; }
+.override-box ul { margin: 6px 0; padding-left: 18px; }
+.override-box p { margin: 6px 0; }
+.override-box label { display: flex; gap: 8px; align-items: flex-start; font-size: var(--t12); margin: 8px 0; }
+.override-box input[type=text] { font-family: var(--mono); }
+.override-box .btn.danger-solid { background: var(--block); border-color: var(--block); color: var(--on-ink); width: 100%; margin-top: 8px; }
+.override-box .btn.danger-solid:disabled { background: var(--line-strong); border-color: var(--line-strong); color: var(--muted); }
+.tag.OVERRIDDEN { color: var(--block); background: transparent; border: 1px solid var(--block); }
+.jsum { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+.jsum div { border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 6px 8px; font-size: var(--t12); color: var(--muted); }
+.jsum b { display: block; font: 600 var(--t15)/1.2 var(--mono); color: var(--text); }
+@media (max-width: 720px) { .jsum { grid-template-columns: 1fr 1fr; } }

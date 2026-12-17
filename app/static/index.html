@@ -113,11 +113,12 @@
           </div>
           <div class="preview" id="tPreview" aria-live="polite"><span class="muted small">Sentinel checks your order as you type.</span></div>
           <button type="button" class="btn place buy" id="tPlace" disabled>Buy</button>
+          <div id="tOverride"></div>
           <p class="small muted" id="tOut" aria-live="polite"></p>
         </form>
         <div class="acct">
           <div class="acct-h"><b>Positions</b><button type="button" class="btn small ghost" id="tRefresh">Refresh</button></div>
-          <div class="table-wrap"><table class="log" id="posTable"><thead><tr><th scope="col">Instrument</th><th scope="col">Size</th><th scope="col">Entry</th><th scope="col">Liq.</th><th scope="col"></th></tr></thead><tbody><tr><td colspan="5" class="muted small">—</td></tr></tbody></table></div>
+          <div class="table-wrap"><table class="log" id="posTable"><thead><tr><th scope="col">Instrument</th><th scope="col">Size</th><th scope="col">Entry</th><th scope="col">Liq.</th><th scope="col">P&amp;L</th><th scope="col"></th></tr></thead><tbody><tr><td colspan="6" class="muted small">—</td></tr></tbody></table></div>
           <div class="protect-form hidden" id="protForm">
             <b class="small" id="protTitle">Protect position</b>
             <div class="brk"><label class="field">Stop-loss<input id="pfSL" type="number" step="0.5"></label><label class="field">Take-profit<input id="pfTP" type="number" step="0.5"></label></div>
@@ -125,8 +126,9 @@
           </div>
           <div class="acct-h"><b>Open orders</b></div>
           <div class="table-wrap"><table class="log" id="ordTable"><thead><tr><th scope="col">Order</th><th scope="col">Side · size</th><th scope="col">Type · price</th><th scope="col"></th></tr></thead><tbody><tr><td colspan="4" class="muted small">—</td></tr></tbody></table></div>
-          <div class="acct-h"><b>Recent fills on Delta</b><a class="small" id="portalLink" href="https://demo.delta.exchange" target="_blank" rel="noopener noreferrer">Open Delta portal ↗</a></div>
-          <div class="table-wrap"><table class="log" id="fillTable"><thead><tr><th scope="col">Delta order id</th><th scope="col">Side · size</th><th scope="col">Price</th><th scope="col">Role</th></tr></thead><tbody><tr><td colspan="4" class="muted small">—</td></tr></tbody></table></div>
+          <div class="acct-h"><b>Trade journal</b><span class="small muted">every trade Sentinel checked, on this platform</span></div>
+          <div class="jsum" id="jSummary"></div>
+          <div class="table-wrap"><table class="log" id="journalTable"><thead><tr><th scope="col">Time</th><th scope="col">Trade</th><th scope="col">Sentinel</th><th scope="col">Status · Delta id</th><th scope="col">P&amp;L now</th></tr></thead><tbody><tr><td colspan="5" class="muted small">—</td></tr></tbody></table></div>
         </div>
       </div>
     </section>

@@ -22,7 +22,7 @@
 - **Small and portable.** A framework-free Python core (numpy/pandas only), pure functions, about 0.5 ms per decision, with ports for Delta's own services. It also ships an OpenAPI spec, JSON Schemas and golden vectors for a port to another language.
 - **Only public data.** It uses tickers, L2 book, candles, products, positions and wallet. There is no new infrastructure: no queue, no cache server, no mandatory database.
 - **Safe rollout.** Each webhook moves through **Observe → Resize-only → Full guard**, with a global kill switch, and it fails closed on any error.
-- **Hard guarantees.** It never sizes up, hedges are reduce-only, blocks are never sent, and one alert produces one order. These are enforced in code at the gateway and in tests.
+- **Hard guarantees.** It never sizes up, hedges are reduce-only, bots can never send a blocked order (people can override only with an explicit, logged, rate-limited acknowledgement, never for safety blocks), and one alert produces one order. These are enforced in code at the gateway and in tests.
 
 **Why it pays.** Fees = volume × time on platform. In our cohort model on Delta's real history (750 simulated bot users, every assumption adjustable in the app):
 

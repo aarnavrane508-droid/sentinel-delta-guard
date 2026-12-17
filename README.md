@@ -27,7 +27,9 @@ Sentinel sits between the alert and the order. For every alert it checks **live 
 
 **Trade desk.** Buy/Sell market or limit orders with optional stop-loss/take-profit, quick size chips with live notional, and Sentinel's verdict previewed as you type; positions with Close and Protect, open orders with Cancel, and recent fills with Delta order ids. Every order is placed through **your Delta API key**, so it appears on the Delta portal with the same id. The engine is position-aware: an alert that flips you closes first (reduce-only, always allowed) and only the new exposure is guarded.
 
-**Hard invariants**, enforced at the lowest layer that can send an order and covered by tests: (a) never send more than requested; (b) hedges are always reduce-only; (c) a BLOCK is never sent; (d) one alert never creates two orders.
+**Hard invariants**, enforced at the lowest layer that can send an order and covered by tests: (a) never send more than requested; (b) hedges are always reduce-only; (c) a BLOCK is never sent automatically: bots can never send it, and only a person's explicit, logged override (typed acknowledgement, 5 per hour, never for duplicate/stale alerts, missing data, kill switch or fat-finger prices) can; (d) one alert never creates two orders, overrides included.
+
+**Structured reasons and override.** Every decision carries a structured explanation: verdict, the main reason, each failed check with its value vs limit and effect, concrete fixes ("To get ALLOW"), and the checks that passed. These are computed deterministically, not written by the LLM. A rejected or resized trade can be overridden only after a security notice listing the specific risks; overrides are logged and their P&L is tracked. **Everything stays on our platform**: the trade journal shows every sent, overridden and blocked trade with Delta order ids, fills and live P&L, with no redirect to Delta.
 
 **Algo Builder link: Strategy Health Contract.** Every strategy gets a nutrition label: a go-live grade A–F (Bonferroni-adjusted t-stat), a regime edge heat map with a "you are here" marker, and drift state. It could become a verified badge in the Marketplace.
 

@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sentinel · design options</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 "IBM Plex Sans",system-ui,sans-serif;background:#ECE9E2;color:#14181C}
+.mono{font-family:"IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+header.board{padding:28px 40px 8px}header.board h1{margin:0;font-size:26px}header.board p{margin:6px 0 0;color:#5E646B;max-width:900px}
+section.opt{margin:28px 40px;background:#fff;border:1px solid #D9D4C9;border-radius:14px;overflow:hidden}
+.opt-h{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:18px 22px;border-bottom:1px solid #E2DED5;flex-wrap:wrap}
+.opt-h h2{margin:0;font-size:18px}.opt-h .tag{font:600 12px/1 "IBM Plex Mono";padding:6px 9px;border-radius:99px;background:#14181C;color:#fff}
+.opt-h p{margin:4px 0 0;color:#5E646B;font-size:13px;max-width:760px}
+.why{padding:12px 22px;font-size:13px;color:#5E646B;border-top:1px solid #E2DED5;background:#FAF8F4}.why b{color:#14181C}
+.frame{padding:22px;overflow-x:auto}
+.mark{display:inline-block;width:18px;height:20px;vertical-align:-4px}
+/* shared verdict colours */
+.g{color:#2EBD85}.r{color:#F6465D}.a{color:#F0A73C}
+
+/* ── A: Pro Desk (dark, dense) ── */
+.pro{background:#0B0E11;color:#EAECEF;border-radius:10px;min-width:1080px;font-size:12.5px}
+.pro .top{display:flex;gap:26px;align-items:center;padding:10px 14px;border-bottom:1px solid #1E2329}
+.pro .top b{font-size:15px}.pro .k{color:#848E9C;font-size:11px;display:block}
+.pro .grid{display:grid;grid-template-columns:1fr 250px 320px;min-height:430px}
+.pro .chart{border-right:1px solid #1E2329;padding:12px;position:relative}
+.pro svg.c{width:100%;height:300px}
+.pro .book{border-right:1px solid #1E2329;padding:10px}
+.pro .book div{display:flex;justify-content:space-between;padding:2px 0}
+.pro .ticket{padding:12px;display:flex;flex-direction:column;gap:9px}
+.pro .ls{display:grid;grid-template-columns:1fr 1fr;background:#1E2329;border-radius:6px;padding:3px}
+.pro .ls span{text-align:center;padding:8px;border-radius:5px;font-weight:600}.pro .ls .on{background:#2EBD85;color:#0B0E11}
+.pro .chips{display:flex;gap:6px}.pro .chip{padding:5px 9px;border:1px solid #2B3139;border-radius:5px;font-size:11.5px}
+.pro .inp{background:#1E2329;border-radius:6px;padding:9px 10px;display:flex;justify-content:space-between}
+.pro .lev{height:4px;background:#2B3139;border-radius:4px;position:relative;margin:10px 0 14px}.pro .lev i{position:absolute;left:0;width:22%;height:100%;background:#F0A73C;border-radius:4px}
+.pro .lev em{position:absolute;top:8px;font-style:normal;font-size:10px;color:#848E9C}
+.pro .verdict{border:1px solid #F0A73C55;background:#F0A73C14;border-radius:7px;padding:9px 10px}
+.pro .verdict .row{display:flex;justify-content:space-between;font-size:11.5px;color:#B7BDC6;padding:1px 0}
+.pro .btn{background:#F0A73C;color:#0B0E11;font-weight:700;text-align:center;padding:12px;border-radius:7px;font-size:13.5px}
+.pro .accept{font-size:11.5px;color:#F0A73C;text-decoration:underline}
+.pro .strip{display:flex;gap:22px;padding:8px 14px;border-top:1px solid #1E2329;background:#0F1317;font-size:11.5px;color:#B7BDC6}
+.pro .strip b{color:#EAECEF}
+.pro .tabs{display:flex;gap:18px;padding:9px 14px;border-top:1px solid #1E2329;color:#848E9C}.pro .tabs .on{color:#EAECEF;border-bottom:2px solid #F0A73C;padding-bottom:6px}
+.pro table{width:100%;border-collapse:collapse;font-size:12px}.pro td,.pro th{padding:7px 14px;text-align:left;border-top:1px solid #1E2329}.pro th{color:#848E9C;font-weight:500}
+
+/* ── B: Kite Calm (light, sparse) ── */
+.calm{background:#FBFBFA;border:1px solid #E6E4DF;border-radius:10px;min-width:1080px;display:grid;grid-template-columns:260px 1fr;min-height:520px;position:relative}
+.calm .wl{border-right:1px solid #ECEAE5;padding:14px}.calm .wl div{display:flex;justify-content:space-between;padding:9px 4px;border-bottom:1px solid #F0EEEA}
+.calm .main{padding:22px 28px}.calm .main h3{margin:0 0 4px;font-weight:600}
+.calm .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}.calm .card{border:1px solid #ECEAE5;border-radius:10px;padding:12px;background:#fff}
+.calm .modal{position:absolute;right:40px;top:40px;width:400px;background:#fff;border-radius:12px;box-shadow:0 12px 40px rgba(20,24,28,.14);overflow:hidden}
+.calm .mh{background:#4184F3;color:#fff;padding:12px 16px;display:flex;justify-content:space-between}.calm .mh.buy{background:#2F9E6B}
+.calm .mb{padding:16px;display:flex;flex-direction:column;gap:10px}
+.calm .f{display:grid;grid-template-columns:1fr 1fr;gap:10px}.calm .f div{border:1px solid #DCD9D2;border-radius:6px;padding:8px 10px}.calm .f small{display:block;color:#888;font-size:11px}
+.calm .nudge{background:#FFF6E5;border-left:3px solid #E8A33A;padding:10px 12px;border-radius:4px;font-size:13px}
+.calm .nudge .ba{font-family:"IBM Plex Mono";font-size:12px;color:#7A5A1E;margin-top:4px}
+.calm .acts{display:flex;justify-content:flex-end;gap:8px}.calm .acts span{padding:9px 16px;border-radius:6px;border:1px solid #DCD9D2}.calm .acts .go{background:#2F9E6B;color:#fff;border-color:#2F9E6B}
+
+/* ── C: Guard-first (Sentinel signature) ── */
+.guard{background:#0F1316;color:#E6E8EA;border-radius:10px;min-width:1080px;padding:18px;display:grid;grid-template-columns:320px 1fr;gap:18px}
+.guard .tk{background:#161B20;border:1px solid #262D34;border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.guard .bs{display:grid;grid-template-columns:1fr 1fr;gap:6px}.guard .bs span{text-align:center;padding:10px;border-radius:7px;border:1px solid #36404A;font-weight:600}.guard .bs .on{background:#4CC38A;color:#0F1316;border-color:#4CC38A}
+.guard .in{border:1px solid #36404A;border-radius:7px;padding:9px 10px;display:flex;justify-content:space-between}
+.guard .hero{background:#161B20;border:1px solid #262D34;border-radius:10px;padding:18px;display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:center}
+.guard .shield{width:120px;height:132px;display:grid;place-items:center;position:relative}
+.guard .shield b{position:absolute;font:700 22px/1 "IBM Plex Mono";color:#F0A73C}
+.guard .flow{display:flex;align-items:center;gap:14px;font-family:"IBM Plex Mono"}.guard .flow .big{font-size:30px;font-weight:600}.guard .flow s{color:#6E7780}
+.guard .seven{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:14px}
+.guard .seven div{border-radius:7px;padding:8px 6px;font-size:11px;text-align:center;border:1px solid #262D34}.guard .seven .p{background:#12291E}.guard .seven .w{background:#2E2212}.guard .seven .f{background:#331816}
+.guard .seven b{display:block;font-size:15px}
+.guard .row2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:12px}.guard .mini{background:#161B20;border:1px solid #262D34;border-radius:10px;padding:12px}
+.guard .mini .k{color:#98A0A8;font-size:11.5px}.guard .mini .v{font:600 20px/1.3 "IBM Plex Mono"}
+.guard .go{background:#F0A73C;color:#0F1316;font-weight:700;text-align:center;padding:12px;border-radius:8px}
+
+/* ── Login concepts ── */
+.logins{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;padding:22px}
+.lg{border-radius:12px;overflow:hidden;height:420px;position:relative;border:1px solid #D9D4C9}
+.lg .cap{position:absolute;left:0;right:0;bottom:0;background:#fffffff0;padding:10px 12px;font-size:12.5px;border-top:1px solid #E2DED5}.lg .cap b{display:block;font-size:13.5px}
+/* L1 split */
+.l1{display:grid;grid-template-columns:1.1fr 1fr;background:#0F1316;color:#E6E8EA}
+.l1 .mk{padding:18px;background:linear-gradient(#0F1316,#0F1316);border-right:1px solid #262D34;font-size:11.5px}
+.l1 .mk h4{margin:10px 0 6px;font-size:16px;line-height:1.25}
+.l1 .feed div{border:1px solid #262D34;border-radius:6px;padding:6px 8px;margin-top:6px;font-family:"IBM Plex Mono";font-size:10.5px}
+.l1 .form{padding:22px 16px;display:flex;flex-direction:column;gap:9px;font-size:12px}
+.fld{border:1px solid #36404A;border-radius:7px;padding:9px 10px;color:#98A0A8}
+.otp{display:flex;gap:5px}.otp span{flex:1;border:1px solid #36404A;border-radius:6px;text-align:center;padding:8px 0;font-family:"IBM Plex Mono"}
+.cta{background:#E6E8EA;color:#0F1316;text-align:center;padding:10px;border-radius:7px;font-weight:600}
+.gbtn{border:1px solid #36404A;text-align:center;padding:9px;border-radius:7px}
+/* L2 terminal */
+.l2{background:#0B0E11 radial-gradient(circle at 50% 30%,#17323022,transparent 60%);display:grid;place-items:center;color:#E6E8EA}
+.l2 .grid{position:absolute;inset:0;background-image:linear-gradient(#ffffff08 1px,transparent 1px),linear-gradient(90deg,#ffffff08 1px,transparent 1px);background-size:22px 22px}
+.l2 .card{position:relative;width:250px;background:#12161A;border:1px solid #262D34;border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:9px;font-size:12px;margin-bottom:60px}
+.steps{display:flex;gap:5px;font:500 10px/1 "IBM Plex Mono";color:#6E7780}.steps span{flex:1;border-top:2px solid #262D34;padding-top:5px}.steps .on{border-color:#4CC38A;color:#E6E8EA}
+/* L3 wizard */
+.l3{background:#F5F3EE;display:grid;place-items:center}
+.l3 .card{width:300px;background:#fff;border:1px solid #E2DED5;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px;font-size:12px;margin-bottom:60px}
+.l3 .ip{display:flex;justify-content:space-between;background:#F5F3EE;border-radius:6px;padding:8px;font-family:"IBM Plex Mono"}
+.l3 .chk div{padding:3px 0}.l3 .ok{background:#E6F3EC;border:1px solid #17804D;color:#17804D;border-radius:6px;padding:7px 9px;font-weight:600}
+.l3 .fld{border-color:#CFC9BD;color:#5E646B}
+</style></head><body>
+<header class="board">
+  <h1><svg class="mark" viewBox="0 0 24 26" fill="none"><path d="M21 2.2H3.1v8.4M20.9 10.6v8.2L12 24l-8.9-5.2v-2.6" stroke="#14181C" stroke-width="2.5" stroke-linejoin="round"/><path d="M3.1 10.6h17.8" stroke="#17804D" stroke-width="2.5"/></svg> Sentinel: design options</h1>
+  <p>Three directions for the main product and three login concepts, based on research into Binance Futures, Bybit, Hyperliquid, dYdX, Delta, Zerodha Kite (Nudge), Robinhood, 21st.dev auth components and Figma fintech kits. Numbers are sample mockup data. Pick one main direction and one login, or ask to mix parts.</p>
+</header>
+
+<!-- A ─────────────────────────────── -->
+<section class="opt">
+  <div class="opt-h"><div><h2>Direction A · "Pro Desk"</h2><p>The layout every perps trader already knows (Binance, Hyperliquid, Delta): chart, book, ticket on the right, positions tabs below. Sentinel lives <b>inside the ticket</b>: the verdict sits above a submit button that changes colour and wording, and a status strip keeps the Health grade and VaR always visible.</p></div><span class="tag">closest to real exchanges</span></div>
+  <div class="frame"><div class="pro">
+    <div class="top"><b>BTCUSD <span class="k" style="display:inline">perp</span></b>
+      <div><span class="k">Mark</span><span class="mono">45,034.5</span></div><div><span class="k">24h</span><span class="mono g">+0.53%</span></div>
+      <div><span class="k">Funding / 8h</span><span class="mono">+0.0096% · 03:12:40</span></div><div><span class="k">Regime</span>High vol · Trending</div>
+      <div style="margin-left:auto"><span class="k">Delta testnet wallet</span><span class="mono">$193.82</span></div></div>
+    <div class="grid">
+      <div class="chart"><svg class="c" viewBox="0 0 600 300" preserveAspectRatio="none"><polyline fill="none" stroke="#2EBD85" stroke-width="2" points="0,180 40,170 80,190 120,150 160,160 200,120 240,135 280,100 320,140 360,130 400,170 440,150 480,190 520,175 560,200 600,185"/><line x1="0" y1="185" x2="600" y2="185" stroke="#F0A73C" stroke-dasharray="4 4"/><text x="8" y="178" fill="#F0A73C" font-size="11" font-family="IBM Plex Mono">your entry</text><line x1="0" y1="265" x2="600" y2="265" stroke="#F6465D" stroke-dasharray="4 4"/><text x="8" y="258" fill="#F6465D" font-size="11" font-family="IBM Plex Mono">liq. 42,146 (at 20×) → 40,610 at 10×</text></svg>
+        <div style="color:#848E9C;font-size:11px">Liquidation line moves live as Sentinel adjusts leverage.</div></div>
+      <div class="book mono"><div class="k">Order book</div>
+        <div><span class="r">45,036.5</span><span>12,410</span></div><div><span class="r">45,036.0</span><span>8,200</span></div><div><span class="r">45,035.5</span><span>5,930</span></div>
+        <div style="padding:6px 0;font-size:14px"><b>45,035.0</b></div>
+        <div><span class="g">45,034.5</span><span>9,880</span></div><div><span class="g">45,034.0</span><span>14,020</span></div><div><span class="g">45,033.5</span><span>6,540</span></div>
+        <div class="k" style="margin-top:10px">Your 4-contract order = 0.001% of visible depth</div></div>
+      <div class="ticket">
+        <div class="chips"><span class="chip">Cross</span><span class="chip">20× ▾</span><span class="chip" style="margin-left:auto">Guard: Full</span></div>
+        <div class="ls"><span class="on">Buy / Long</span><span>Sell / Short</span></div>
+        <div class="chips"><span class="chip" style="border-color:#EAECEF">Market</span><span class="chip">Limit</span><span class="chip">Stop</span></div>
+        <div class="inp"><span>Size</span><span class="mono">4 contracts · $180</span></div>
+        <div class="lev"><i></i><em style="left:0">1×</em><em style="left:20%">10×</em><em style="left:45%">25×</em><em style="left:70%">50×</em><em style="left:92%">100×</em></div>
+        <div class="inp"><span>TP / SL</span><span class="mono">46,800 / 44,100</span></div>
+        <div class="verdict"><b class="a">! RESIZE</b> <span style="font-size:11.5px">this strategy is weak in today's market</span>
+          <div class="row"><span>Leverage</span><span class="mono">20× → <b>10×</b></span></div>
+          <div class="row"><span>Liq. distance</span><span class="mono">4.8% → <b>9.6%</b></span></div>
+          <div class="row"><span>Size</span><span class="mono">4 → <b>1</b> · loss at stop $11 vs $10</span></div>
+          <div class="row"><span>7 checks</span><span class="mono"><span class="g">✓4</span> <span class="a">!2</span> <span class="r">✕1</span> ▾</span></div></div>
+        <span class="accept">Apply Sentinel's size</span>
+        <div class="btn">Buy 1 BTCUSD · 10× (resized)</div>
+      </div>
+    </div>
+    <div class="strip"><span>Strategy <b>EMA 21/55</b> · grade <b class="r">D</b></span><span>Drift <b class="g">in contract</b></span><span>Position VaR 24h <b>$175</b> vs budget <b>$100</b> → <b class="a">hedge ready</b></span><span>Kill switch <b>off</b></span><span style="margin-left:auto">EN · हिं · Hinglish</span></div>
+    <div class="tabs"><span class="on">Positions (1)</span><span>Open orders (0)</span><span>Fills</span><span>Sentinel decisions</span></div>
+    <table class="mono"><tr><th>Instrument</th><th>Size</th><th>Entry</th><th>Liq.</th><th>uPnL</th><th></th></tr>
+      <tr><td>BTCUSD</td><td class="g">+22 long</td><td>45,066.1</td><td>42,146.0</td><td class="r">−$0.69</td><td>Protect · Close · Hedge</td></tr></table>
+  </div></div>
+  <div class="why"><b>Strengths:</b> instantly familiar to judges and Delta PMs, so it looks like a feature Delta could ship tomorrow; the verdict can't be missed because it <i>is</i> the button. <b>Trade-off:</b> dense, and the USPs compete with the chart for attention.</div>
+</section>
+
+<!-- B ─────────────────────────────── -->
+<section class="opt">
+  <div class="opt-h"><div><h2>Direction B · "Kite Calm"</h2><p>Light, spacious, Zerodha-style: watchlist on the left, overview in the centre, and an order window that opens as a modal. Sentinel speaks through a <b>Nudge</b>: a before/after warning inside the order window, as Indian traders already see in Kite.</p></div><span class="tag">friendliest for retail India</span></div>
+  <div class="frame"><div class="calm">
+    <div class="wl"><b>Watchlist</b><div><span>BTCUSD</span><span class="mono" style="color:#2F9E6B">45,034.5</span></div><div><span>ETHUSD</span><span class="mono" style="color:#D0453D">1,403.4</span></div>
+      <div style="border:0;color:#888;font-size:12px;margin-top:10px">Strategy bench</div><div><span>EMA 21/55</span><span style="color:#D0453D">paused</span></div><div><span>Supertrend</span><span style="color:#D0453D">paused</span></div><div><span>Donchian</span><span style="color:#B7791F">half</span></div></div>
+    <div class="main"><h3>Good evening. Your bot is guarded.</h3><span style="color:#888">Today: 14 alerts · 9 resized · 3 blocked · est. $212 risk avoided (simulated)</span>
+      <div class="cards"><div class="card"><small style="color:#888">Wallet</small><div class="mono" style="font-size:20px">$193.82</div></div><div class="card"><small style="color:#888">Open risk (VaR 24h)</small><div class="mono" style="font-size:20px">$175</div></div><div class="card"><small style="color:#888">Strategy health</small><div class="mono" style="font-size:20px;color:#D0453D">D</div></div></div>
+      <div class="card" style="margin-top:12px;height:170px;display:flex;align-items:center;justify-content:center;color:#aaa">price chart</div></div>
+    <div class="modal"><div class="mh buy"><span>Buy BTCUSD · perp</span><span class="mono">45,034.5</span></div>
+      <div class="mb"><div class="f"><div><small>Contracts</small><span class="mono">4</span></div><div><small>Leverage</small><span class="mono">20×</span></div><div><small>Type</small>Market</div><div><small>Stop-loss</small><span class="mono">44,100</span></div></div>
+        <div class="nudge"><b>Sentinel suggests a smaller order.</b> This strategy has lost money in markets like today's, and 20× could liquidate on an ordinary day.
+          <div class="ba">size 4 → 1 · leverage 20× → 10× · loss at stop $44 → $11</div></div>
+        <div style="font-size:12px;color:#888">Margin ~$4.50 · fees ~$0.02 · see the 7 checks ›</div>
+        <div class="acts"><span>Cancel</span><span>Keep mine</span><span class="go">Buy 1 at 10×</span></div></div></div>
+  </div></div>
+  <div class="why"><b>Strengths:</b> calm and trustworthy, low cognitive load, and it echoes Zerodha Nudge, which Indian traders and SEBI already accept. <b>Trade-off:</b> looks less like a pro exchange; "Keep mine" is a design choice (in Full guard mode it can't exceed Sentinel's size, so it would be hidden).</div>
+</section>
+
+<!-- C ─────────────────────────────── -->
+<section class="opt">
+  <div class="opt-h"><div><h2>Direction C · "Guard-first"</h2><p>Sentinel is the hero. The ticket stays compact on the left; the centre is a large verdict panel: requested → approved, then the <b>seven checks as tiles</b>, with the Health grade, drift and VaR cards underneath. This is the most "this is our product" option for a 7-minute demo.</p></div><span class="tag">strongest USP emphasis</span></div>
+  <div class="frame"><div class="guard">
+    <div class="tk"><div class="bs"><span class="on">Buy / Long</span><span>Sell / Short</span></div>
+      <div class="in"><span>Type</span><span>Market · Limit</span></div><div class="in"><span>Size</span><span class="mono">4 · $180</span></div>
+      <div class="in"><span>Leverage</span><span class="mono">20×</span></div><div class="in"><span>SL / TP</span><span class="mono">44,100 / 46,800</span></div>
+      <div class="go">Buy 1 BTCUSD · 10×</div><div style="font-size:11.5px;color:#98A0A8">Sends to your Delta account · appears on the Delta portal</div></div>
+    <div><div class="hero">
+        <div class="shield"><svg viewBox="0 0 24 26" width="120" height="132" fill="none"><path d="M21 2.2H3.1v8.4M20.9 10.6v8.2L12 24l-8.9-5.2v-2.6" stroke="#F0A73C" stroke-width="1.6" stroke-linejoin="round"/><path d="M3.1 10.6h17.8" stroke="#F0A73C" stroke-width="1.6"/></svg><b>RESIZE</b></div>
+        <div><div class="flow"><span><s class="big">4 @ 20×</s></span><span style="font-size:22px">→</span><span class="big a">1 @ 10×</span></div>
+          <div style="margin-top:6px;color:#B7BDC6">Your EMA 21/55 strategy averaged −0.95% per trade in markets like today's (24 trades), and 20× could liquidate on a 1.5σ day.</div>
+          <div class="seven"><div class="f"><b>✕</b>Edge</div><div class="p"><b>✓</b>Drift</div><div class="w"><b>!</b>Risk</div><div class="w"><b>!</b>Liq.</div><div class="p"><b>✓</b>Book</div><div class="p"><b>✓</b>Funding</div><div class="p"><b>✓</b>Fresh</div></div></div></div>
+      <div class="row2"><div class="mini"><div class="k">Strategy health</div><div class="v" style="color:#F2766B">D</div><div class="k">no reliable edge on Delta history</div></div>
+        <div class="mini"><div class="k">Open-position VaR 24h</div><div class="v">$175 / $100</div><div class="k" style="color:#F0A73C">one-click reduce-only hedge</div></div>
+        <div class="mini"><div class="k">Saved you (backtest)</div><div class="v" style="color:#4CC38A">+$3,912</div><div class="k">151 risky orders trimmed</div></div></div></div>
+  </div></div>
+  <div class="why"><b>Strengths:</b> every USP is on one screen (verdict, 7 checks, Health Contract, hedge, Saved-you), which is ideal for judges. <b>Trade-off:</b> less like a familiar exchange layout; the chart moves to a secondary tab.</div>
+</section>
+
+<!-- Logins ─────────────────────────────── -->
+<section class="opt">
+  <div class="opt-h"><div><h2>Login page: three concepts</h2><p>All three keep your Delta key server-side: it never goes back to the browser, only its last 4 characters are shown, and it's never pasted into chat. Sessions use HttpOnly cookies and login attempts are rate-limited.</p></div><span class="tag">pick one</span></div>
+  <div class="logins">
+    <div class="lg l1"><div class="mk"><svg class="mark" viewBox="0 0 24 26" fill="none"><path d="M21 2.2H3.1v8.4M20.9 10.6v8.2L12 24l-8.9-5.2v-2.6" stroke="#E6E8EA" stroke-width="2.5" stroke-linejoin="round"/><path d="M3.1 10.6h17.8" stroke="#4CC38A" stroke-width="2.5"/></svg> <b>Sentinel</b>
+        <h4>Trade with a guard on duty.</h4><div style="color:#98A0A8">Every bot order checked before it reaches Delta.</div>
+        <div class="feed"><div><span style="color:#F2766B">BLOCK</span> 25× BTC long · liq 1.8% away</div><div><span style="color:#F0A73C">RESIZE</span> 40 → 6 ETH · thin book</div><div><span style="color:#4CC38A">ALLOW</span> 2 BTC · calm trend</div></div></div>
+      <div class="form"><b style="font-size:15px">Sign in</b><div class="fld">you@email.com</div><div class="otp"><span>4</span><span>8</span><span>1</span><span></span><span></span><span></span></div><div class="cta">Verify code</div><div class="gbtn">Continue with Google</div><div style="color:#6E7780;font-size:11px">Keys encrypted server-side · no withdraw permission</div></div>
+      <div class="cap"><b>1 · "Guard Line": split screen</b>A live feed of Sentinel decisions sells the product before the user signs in. Email + OTP, or Google.</div></div>
+    <div class="lg l2"><div class="grid"></div><div class="card"><div class="steps"><span class="on">Sign in</span><span>2FA</span><span>Connect Delta</span></div>
+        <div style="display:flex;align-items:center;gap:8px"><svg class="mark" viewBox="0 0 24 26" fill="none"><path d="M21 2.2H3.1v8.4h17.8v8.2L12 24l-8.9-5.2v-2.6" stroke="#E6E8EA" stroke-width="2.5" stroke-linejoin="round"/></svg><b style="font-size:16px">Sentinel</b></div>
+        <div style="color:#98A0A8">Risk checks before every order.</div><div class="fld">Email</div><div class="cta">Email me a sign-in link</div><div class="gbtn">Continue with Google</div></div>
+      <div class="cap"><b>2 · "Terminal": minimal centered card</b>Linear / Kite style. Fastest to build and very clean; the step bar previews 2FA and connecting Delta.</div></div>
+    <div class="lg l3"><div class="card"><div class="steps" style="color:#5E646B"><span class="on" style="color:#14181C">Account</span><span class="on" style="color:#14181C">2FA</span><span class="on" style="color:#14181C">Connect Delta</span></div>
+        <b style="font-size:15px">Connect your Delta API key</b><div style="color:#5E646B">1. Whitelist this server IP on your key</div><div class="ip"><span>103.21.125.86</span><span>copy</span></div>
+        <div class="chk"><div>✓ Read · ✓ Trade · ✕ Withdraw (keep off)</div></div><div class="fld">API key ••••••••6ZtZ</div><div class="ok">✓ Connected · testnet wallet $193.82</div></div>
+      <div class="cap"><b>3 · "Onboarding Wizard": sign in + connect</b>Turns the hardest part (key and IP whitelist) into a guided, testable step. Most useful in practice.</div></div>
+  </div>
+  <div class="why"><b>A possible combination:</b> login 1's split-screen look for the first screen, then login 3's wizard for connecting Delta. You get a strong first impression and a safe key setup.</div>
+</section>
+</body></html>

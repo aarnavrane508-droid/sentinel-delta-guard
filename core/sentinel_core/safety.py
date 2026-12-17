@@ -25,7 +25,7 @@ class ApprovedOrder:
     leverage: int
     reduce_only: bool
     requested_size: int     # the size the alert asked for (or the position size for hedges)
-    kind: str               # "entry" | "reduce" | "hedge" | "close"
+    kind: str               # "entry" | "reduce" | "hedge" | "close" | "override"
     order_type: str = "market_order"
     limit_price: float | None = None
     stop_loss: float | None = None
@@ -64,6 +64,29 @@ def approve_legs(decision: Decision, max_contracts: int, order_type: str = "mark
     for o in legs:
         assert_sendable(o)
     return legs
+
+
+OVERRIDE_PHRASE = "OVERRIDE"
+
+
+def approve_override(decision: Decision, max_contracts: int, acknowledgement: str, order_type: str = "market_order",
+                     limit_price: float | None = None, stop_loss: float | None = None,
+                     take_profit: float | None = None) -> list[ApprovedOrder]:
+    """A trader's explicit override of a BLOCK / RESIZE: sends the ORIGINAL requested size and leverage.
+
+    Still enforced: never above the requested size or the hard contract cap (invariant a), one alert ->
+    one order (same intent id as the normal path, invariant d), and never for hard-safety blocks
+    (duplicate/stale alert, missing data, kill switch, invalid or fat-finger input)."""
+    from .explain import structured
+    if acknowledgement.strip().upper() != OVERRIDE_PHRASE:
+        raise InvariantViolation(f"override needs the typed acknowledgement '{OVERRIDE_PHRASE}'")
+    info = structured(decision)
+    if not info["can_override"]:
+        raise InvariantViolation(info["override_reason"])
+    import dataclasses as _dc
+    full = _dc.replace(decision, action="RESIZE", approved=_dc.replace(decision.requested))
+    legs = approve_legs(full, max_contracts, order_type, limit_price, stop_loss, take_profit)
+    return [_dc.replace(o, kind="override") if o.kind == "entry" else o for o in legs]
 
 
 def approve_entry(decision: Decision, max_contracts: int) -> ApprovedOrder:

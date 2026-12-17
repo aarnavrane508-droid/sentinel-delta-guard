@@ -40,6 +40,13 @@ MIGRATIONS: list[tuple[int, str]] = [
         id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL NOT NULL, event TEXT, payload_json TEXT);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value_json TEXT NOT NULL, updated_at REAL);
     """),
+    (2, """
+    CREATE TABLE IF NOT EXISTS overrides (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, created_at REAL NOT NULL, decision_id TEXT NOT NULL, account_id TEXT,
+        alert_id TEXT, symbol TEXT, side TEXT, requested_size INTEGER, sentinel_size INTEGER, acknowledgement TEXT,
+        reason TEXT, risks_json TEXT, result_json TEXT);
+    CREATE INDEX IF NOT EXISTS ix_ovr_account_time ON overrides(account_id, created_at);
+    """),
 ]
 
 
@@ -175,6 +182,35 @@ class SQLiteStore:
         c = self._conn()
         rows = c.execute("SELECT action, COUNT(*) FROM decisions GROUP BY action").fetchall()
         return {r[0]: r[1] for r in rows}
+
+    # ------------------------------------------------------------------ overrides & journal
+    def save_override(self, rec: dict[str, Any]) -> None:
+        with self._lock, self._conn() as c:
+            c.execute("INSERT INTO overrides (created_at, decision_id, account_id, alert_id, symbol, side, requested_size, "
+                      "sentinel_size, acknowledgement, reason, risks_json, result_json) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                      (time.time(), rec["decision_id"], rec["account_id"], rec["alert_id"], rec["symbol"], rec["side"],
+                       rec["requested_size"], rec["sentinel_size"], rec["acknowledgement"], rec.get("reason", ""),
+                       json.dumps(rec.get("risks", [])), json.dumps(rec.get("result", {}), default=str)))
+
+    def count_overrides(self, account_id: str, since: float) -> int:
+        return int(self._conn().execute("SELECT COUNT(*) FROM overrides WHERE account_id=? AND created_at>=?",
+                                        (account_id, since)).fetchone()[0])
+
+    def overridden_alerts(self) -> dict[str, dict[str, Any]]:
+        rows = self._conn().execute("SELECT alert_id, account_id, created_at, reason, risks_json FROM overrides").fetchall()
+        return {f"{r['account_id']}|{r['alert_id']}": {"time": r["created_at"], "reason": r["reason"],
+                                                       "risks": json.loads(r["risks_json"] or "[]")} for r in rows}
+
+    def recent_decisions(self, limit: int = 100) -> list[dict[str, Any]]:
+        rows = self._conn().execute("SELECT * FROM decisions ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
+        return [_row(r, ("decision_json", "inputs_json")) for r in rows]
+
+    def intents(self, ids: list[str]) -> dict[str, dict[str, Any]]:
+        if not ids:
+            return {}
+        marks = ",".join("?" * len(ids))
+        q = f"SELECT * FROM order_intents WHERE intent_id IN ({marks})"  # noqa: S608 - only "?" placeholders interpolated
+        return {r["intent_id"]: _row(r, ("payload_json", "result_json")) for r in self._conn().execute(q, ids).fetchall()}
 
     def get_setting(self, key: str, default: Any = None) -> Any:
         r = self._conn().execute("SELECT value_json FROM settings WHERE key=?", (key,)).fetchone()

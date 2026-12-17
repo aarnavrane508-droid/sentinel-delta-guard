@@ -3,7 +3,8 @@
 HARD INVARIANTS (also re-checked in :mod:`sentinel_core.safety` at the order gateway):
   (a) approved size is never larger than requested;
   (b) hedges are always reduce-only (see protect.py);
-  (c) a BLOCK carries approved size 0 and is never sent;
+  (c) a BLOCK carries approved size 0 and is never sent automatically (bots can never send it; only a person's
+      explicit, logged override can, and never for safety blocks; see safety.approve_override);
   (d) a repeated alert id is a hard BLOCK (one alert -> at most one order).
 """
 from __future__ import annotations

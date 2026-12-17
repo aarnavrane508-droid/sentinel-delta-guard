@@ -122,3 +122,9 @@ class PositionBracketIn(Strict):
     symbol: Symbol = "BTCUSD"
     stop_loss: float | None = Field(None, gt=0)
     take_profit: float | None = Field(None, gt=0)
+
+
+class OverrideIn(Strict):
+    decision_id: str = Field(..., max_length=40, pattern=r"^d_[0-9a-f]{16}$")
+    acknowledgement: str = Field(..., max_length=20)
+    reason: str = Field("", max_length=300)
