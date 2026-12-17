@@ -16,67 +16,57 @@
 
 ## The problem
 - **87.7%** of individual F&O traders in India lost money in FY26 (SEBI).
-- Delta's Trading Bot executes TradingView alerts **blindly**: no check of the market, the leverage or the trader's risk.
-- Traders find out from the loss, often a liquidation, then quit, and Delta loses their future fees.
+- Delta's Trading Bot fires TradingView alerts **blindly**: no check of the market, the leverage or the trader's risk.
+- Traders learn from the loss, often a liquidation, then quit. Delta loses their future fees.
 
 ## What Sentinel does
-- **Checks every order before it reaches Delta.** It runs seven live checks on Delta data: the strategy's edge in today's market, live-vs-backtest drift, the account's risk budget, liquidation distance, order-book slippage, funding cost and duplicate or stale alerts.
-- **Gives one clear answer: ALLOW, RESIZE or BLOCK.** It never sends more than you asked for, and a bot can never send a blocked order.
-- **Explains every decision:** each failed check with its number and limit, plus what would make it ALLOW, in **English, Hindi or Hinglish**.
-- **Trades for you on Delta:** buy or sell with market or limit orders and stop-loss / take-profit, then manage positions, open orders and fills, all through your own Delta API key.
-- **Handles flips safely:** going from long to short closes the old position first (reduce-only), and only the new risk is checked.
-- **Night Watch guards open positions:** every 30 s it measures how much a bad night could cost and how close liquidation is. It then warns you, prepares a reduce-only hedge or stop, or places it automatically, and leaves a **morning brief** of what it did.
-- **Lets you override, safely:** you can send a blocked trade after a security notice that lists the exact risks. Overrides are logged and tracked, and are never allowed for safety blocks.
-- **Grades strategies for Algo Builder:** a Health Contract gives each strategy an honest A–F grade and a map of where it makes and loses money.
-- **Shows safe leverage for every coin:** the Beta Risk Scanner covers all **250** Delta perpetuals, live.
-- **Rolls out safely:** each bot moves through Observe → Resize-only → Full guard, with a global kill switch. Any error fails safe.
+- **Checks every order before it reaches Delta:** seven live checks on Delta data (strategy edge in today's market, backtest drift, risk budget, liquidation distance, order-book slippage, funding, stale or duplicate alerts).
+- **One clear answer: ALLOW, RESIZE or WARNING.** Never larger than asked, and a bot never sends a risky order on its own.
+- **Warns and offers a safer trade, instead of a dead end:**
+  - the same trade at a size and leverage that pass every check, or
+  - the strategy and coin with the best record in today's market (e.g. *Supertrend on ETH, +67.9 bps per trade over 82 trades*).
+
+  Each suggestion is re-checked before it is shown. **Use this trade** fills the order in one click, so the trader keeps trading and Delta keeps the fee.
+- **Explains every decision** with the number and limit behind it, in **English, Hindi or Hinglish**.
+- **Logs everything:** the Activity log and trade journal show each warning with the safer trade that was offered, plus orders, fills and P&L.
+- **Trades on Delta:** market or limit orders with stop-loss / take-profit, positions, open orders and fills, via your own API key.
+- **Night Watch guards open positions:** every 30 s it measures the bad-night loss and liquidation distance, then warns, prepares or places a reduce-only hedge, and leaves a **morning brief**.
+- **Grades strategies for Algo Builder:** an honest A–F Health Contract per strategy.
+- **Safe leverage for all 250 Delta perpetuals**, live (Beta scanner).
+- **Safe by design:** hard stops (stale alerts, missing data, kill switch, fat-finger prices) always block; every error fails safe.
 
 ## Proof, from the app on real Delta data
-- **Liquidations prevented:** across every night of BTC and ETH history (May 2024 to Dec 2026, 11,040 positions), liquidations fell from **209 to 32 (−85%)**, keeping about **$47,000** of trader margin.
-- **A real crash night** (4–5 Dec 2026, BTC −20.5%, 10×): **liquidated at −$514** without Sentinel, and **stopped out at −$45** with Night Watch.
-- **Guard replay** on Delta history: P&L **−$898 → −$116**. The trades it blocked would have lost $742.
-- **Value for Delta** (750 simulated users on real prices):
-  - 90-day survival **59.5% → 77.1%**.
-  - Lifetime fees per user **+42%**.
-  - First-quarter volume is **−19.5%**. That's the cost, and the app shows it.
-- **Verified live on Delta testnet:** real orders, resizes, reduce-only closes and hedges (e.g. #2182417382, #2182442067).
-- **Fast:** about **0.5 ms** per decision.
+- **Liquidations:** **209 → 32 (−85%)** across every night of BTC and ETH history (11,040 positions), about **$47,000** of margin kept.
+- **Real crash night** (4–5 Dec 2026, BTC −20.5%, 10×): **−$514 liquidated** without Sentinel, **−$45 stopped out** with Night Watch.
+- **Guard replay:** P&L **−$898 → −$116**; the trades it warned against would have lost $742.
+- **Value for Delta** (750 simulated users, real prices): 90-day survival **59.5% → 77.1%**, lifetime fees per user **+42%**, at a cost of **−19.5%** first-quarter volume (shown in the app).
+- **Live on Delta testnet:** real orders, resizes, reduce-only closes and hedges (e.g. #2182417382, #2182442067).
+- **Fast:** **0.5 ms** per decision; about **0.5 s** with the re-checked suggestions.
 
 ## Try it in two minutes
-- **Trade:** change the size or leverage and watch the verdict and its reasons change as you type.
-- **Guard:** drag the volatility slider, pick the *Flash crash* replay, or press **Chaos alert**.
-- **Night Watch:** in *Replay a real night*, change the leverage and compare *without* and *with*.
-- **Beta:** safe leverage for every Delta perpetual, live.
+- **Trade:** enter **500 contracts at 50×** → WARNING + a safer trade → **Use this trade** → ALLOW.
+- **Activity:** see each warning and the trade that was offered.
+- **Night Watch:** *Replay a real night*, change the leverage, compare *without* and *with*.
+- **Guard:** drag the volatility slider or press **Chaos alert**.
 
 ## How it works
-- **The decisions are AI built on statistics, not an LLM:**
-  - market regimes computed from past data only
-  - a per-regime strategy edge with empirical-Bayes shrinkage
-  - CUSUM drift detection
-  - EWMA risk estimates
+- **AI on statistics, not an LLM:** market regimes, per-regime strategy edge (empirical-Bayes), CUSUM drift, EWMA risk. An optional LLM only words the numbers, and is labelled.
+- **Delta's own APIs:** public market data and the live trade stream; signed (HMAC) account and order calls.
+- **Easy to ship:** a small Python core (numpy, pandas) behind FastAPI and SQLite. Delta can import it, run it as a sidecar, or put it in front of the webhook.
+- **Tested:** 90+ automated tests, live API checks and an end-to-end browser test.
 
-  An optional LLM only puts the numbers into words, and is labelled when it does.
-- **Built for Delta's own APIs:**
-  - prices, order book, candles, tickers and the live trade stream, which need no key
-  - wallet, positions and orders, signed with HMAC and sent to testnet
-- **Easy for Delta to ship:** a small Python core (numpy and pandas only) behind FastAPI and SQLite, with no new infrastructure. Delta can import it, run it as a sidecar, or keep it in front of the webhook.
-- **Tested:** 94 automated tests, live API checks, an end-to-end browser test, and CI on GitHub.
-
-## Run it locally
+## Run it
 ```bash
 python -m pip install -e core -r requirements.txt
-cp .env.example .env        # add your Delta Demo-account API key and secret (never committed)
-python -m uvicorn app.main:app --port 8000        # open http://127.0.0.1:8000
+cp .env.example .env        # your Delta Demo API key and secret (never committed)
+python -m uvicorn app.main:app --port 8000
 ```
-Without a key, everything except the account and orders still runs on live Delta data. Public link: `cloudflared tunnel --protocol http2 --url http://127.0.0.1:8000`. Fixed-IP server: [`deploy/setup_server.sh`](deploy/setup_server.sh).
 
 ## Honest limits
-- **The live link is a demo:** it works from any network. Prices, charts and every check are live Delta data; the account (wallet, position, 46 orders, 41 fills, journal) is a recorded testnet snapshot, and placing new orders is turned off there.
-- **Testnet only, from a whitelisted IP:** orders go to Delta testnet, and the trading key works only from a whitelisted Indian IP. On other networks, the app shows which IP to whitelist.
-- **Simulated users:** user behaviour in the value model is simulated and labelled. The prices and the engine are real.
-- **Weak strategy templates:** all four templates grade **D** on Delta's history, and we publish that.
-- **No login:** the app has no sign-in yet.
+- **The live link is a demo:** live prices, checks and suggestions from any network; the account is a recorded testnet snapshot and new orders are off.
+- **Simulated users** in the value model (labelled); prices and engine are real.
+- **Suggestions mean better odds, not guaranteed profit.** All four strategy templates grade **D**, and we say so.
 
-**More:** [Architecture](docs/ARCHITECTURE.md) · [Integration into Delta](docs/INTEGRATION.md) · [Demo script](docs/DEMO.md) · [Assumptions](docs/ASSUMPTIONS.md) · [Limitations](docs/LIMITATIONS.md) · [Deployment](docs/DEPLOYMENT.md)
+**More:** [Architecture](docs/ARCHITECTURE.md) · [Integration](docs/INTEGRATION.md) · [Demo script](docs/DEMO.md) · [Limitations](docs/LIMITATIONS.md)
 
 <sub>Sentinel reduces risk; it does not guarantee profit and is not investment advice.</sub>
