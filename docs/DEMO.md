@@ -33,4 +33,5 @@ Setup before going on: server warm (`/ready` true), browser at 100% zoom in ligh
 2. The market regime on the day blocks everything → use scenario chips to show calm-trend ALLOW/RESIZE, and Observe mode to show pass-through.
 3. Delta public API rate limit or outage → cached candles keep the contract view up, decisions fail closed with a banner, and that becomes the "fail closed" talking point.
 4. A judge enters an extreme value → inputs are validated server-side with a clear error. Sizes above the cap fail closed with `INPUT_INVALID`.
-5. LLM key missing or slow → rule-based receipts are always available, labelled "rule-based".
+5. **Shared Demo account.** During the build, another client (the old prototype, recognisable by `client_order_id` `sentinel-<10 hex>`) placed a 50-contract order on the same Demo account 9 s after Sentinel's 1-contract order, and the protector then saw (and hedged) a 51-contract position. Give the demo key to one running app only, or use a dedicated Demo account.
+6. LLM key missing or slow → rule-based receipts are always available, labelled "rule-based".
