@@ -643,3 +643,5 @@ body.is-landing main { padding: 0; max-width: none; }
 .l-content { padding-top: 48px; padding-bottom: 40px; }
 @media (max-width: 760px) { .l-veil { background: color-mix(in srgb, var(--bg) 93%, transparent); } }
 #tOverride .btn.link, #orderOverride .btn.link { text-align: left; display: block; }
+/* Trade view: the order desk comes first, the live price + chart below it */
+body[data-view="trade"] main > #trade { order: -1; }

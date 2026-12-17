@@ -454,6 +454,7 @@ function route() {
   if (!VIEWS.includes(view)) view = "landing";
   $$("main [data-view]").forEach((sec) => { const vs = sec.dataset.view.split(" "); sec.hidden = !(vs.includes(view) || (vs.includes("all") && view !== "landing")); });
   document.body.classList.toggle("is-landing", view === "landing");
+  document.body.dataset.view = view;
   if (view === "landing") loadLanding();
   $$(".stepper a[data-nav]").forEach((a) => { const on = a.dataset.nav === view; a.classList.toggle("active", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   if (target && target.dataset.view !== "all") requestAnimationFrame(() => target.scrollIntoView({ block: "start" })); else window.scrollTo({ top: 0 });
