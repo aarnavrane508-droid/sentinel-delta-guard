@@ -24,8 +24,14 @@ HARD_BLOCK_CODES = frozenset({"ALERT_DUPLICATE", "ALERT_STALE", "DATA_UNAVAILABL
 
 
 def decision_id_for(alert: Alert) -> str:
-    """Deterministic id: same tenant + alert id -> same decision id (idempotency end to end)."""
-    return "d_" + hashlib.sha256(f"{alert.account_id}|{alert.alert_id}".encode()).hexdigest()[:16]
+    """Deterministic id of one evaluation attempt (tenant + alert id + receive time)."""
+    return "d_" + hashlib.sha256(f"{alert.account_id}|{alert.alert_id}|{alert.received_time!r}".encode()).hexdigest()[:16]
+
+
+def intent_id_for(account_id: str, alert_id: str) -> str:
+    """Order-intent id: ONE per tenant + alert id, however many times the alert is retried.
+    The order path claims this id atomically before sending (invariant d)."""
+    return "i_" + hashlib.sha256(f"{account_id}|{alert_id}".encode()).hexdigest()[:16]
 
 
 def _leg(side: str, size: int, lev: int, m: MarketSnapshot | None, reduce_only: bool = False) -> OrderLeg:

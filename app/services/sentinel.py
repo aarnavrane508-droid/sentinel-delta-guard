@@ -1,0 +1,442 @@
+"""Application service: orchestrates sentinel_core with the adapters. No HTTP concerns here,
+no decision logic either (that lives in sentinel_core)."""
+from __future__ import annotations
+
+import datetime as dt
+import hashlib
+import random
+import threading
+import time
+import uuid
+from collections import OrderedDict
+from typing import Any
+
+from sentinel_core import (
+    STRATEGIES, Alert, GuardMode, InvariantViolation, OrderExecutor, OrderIntent, Position, PreTradeGuard,
+    approve_entry, approve_hedge, assess_position, receipt, replay, to_dict,
+)
+from sentinel_core import cohort as cohort_mod
+from sentinel_core.config import SentinelConfig
+from sentinel_core.explain import protection_receipt
+from sentinel_core.market import find_scenarios
+from sentinel_core.radar import risk_radar
+from sentinel_core.replay import guard_multipliers
+from sentinel_core.types import CheckResult, Decision, OrderLeg, RegimeState
+
+from ..adapters.delta_adapters import CandleStore, ContractRegistry, DeltaAccounts, DeltaMarketData, DeltaOrderGateway
+from ..adapters.delta_http import DeltaError, DeltaHTTP
+from ..adapters.llm import AnthropicExplainer, RuleBasedExplainer
+from ..adapters.sqlite_store import SQLiteStore
+from ..observability import LogEventSink, Metrics, log
+from ..settings import SYMBOLS, Settings
+
+MODE_STRICTNESS = {"off": 0, "observe": 1, "resize_only": 2, "full": 3}
+DECISION_MAX_AGE_S = 180
+
+
+class ServiceError(Exception):
+    def __init__(self, code: str, message: str, status: int = 400, detail: Any = None):
+        super().__init__(message)
+        self.code, self.message, self.status, self.detail = code, message, status, detail
+
+
+class WallClock:
+    def now(self) -> float:
+        return time.time()
+
+
+def decision_from_dict(d: dict[str, Any]) -> Decision:
+    reg = dict(d["regime"])
+    reg["vol_cutoffs"] = tuple(reg["vol_cutoffs"])
+    reg["eff_cutoffs"] = tuple(reg["eff_cutoffs"])
+    for k in ("vol_hourly", "vol_daily"):
+        if reg.get(k) is None:
+            reg[k] = float("nan")
+    return Decision(**{**d, "requested": OrderLeg(**d["requested"]), "approved": OrderLeg(**d["approved"]),
+                       "checks": [CheckResult(**c) for c in d["checks"]], "regime": RegimeState(**reg)})
+
+
+class SentinelService:
+    def __init__(self, settings: Settings, http: DeltaHTTP | None = None, config: SentinelConfig | None = None) -> None:
+        self.s = settings
+        self.cfg = config or SentinelConfig(max_order_contracts=settings.max_order_contracts)
+        self.http = http or DeltaHTTP(settings.trade_url, settings.delta_api_key, settings.delta_api_secret)
+        self.metrics = Metrics()
+        self.sink = LogEventSink(self.metrics)
+        self.store = SQLiteStore(settings.db_path)
+        self.candles = CandleStore(self.http, settings.history_days, settings.data_cache_dir)
+        self.registry = ContractRegistry(self.candles, self.cfg)
+        self.market = DeltaMarketData(self.http, self.registry)
+        self.accounts = DeltaAccounts(self.http)
+        self.gateway = DeltaOrderGateway(self.http, settings.max_order_contracts)
+        self.guard = PreTradeGuard(self.market, self.registry, self.accounts, self.store, WallClock(), self.cfg, self.sink)
+        self.executor = OrderExecutor(self.gateway, self.store, self.sink)
+        self.explainer = AnthropicExplainer(settings.llm_api_key, settings.llm_model) if settings.llm_api_key \
+            else RuleBasedExplainer()
+        self._recent: OrderedDict[str, Decision] = OrderedDict()
+        self._cache: dict[str, tuple[float, Any]] = {}
+        self._lock = threading.Lock()
+        self.ready = False
+        self.warm_error: str | None = None
+
+    # ------------------------------------------------------------------ lifecycle
+    def warm(self) -> None:
+        try:
+            for sym in SYMBOLS:
+                for st in STRATEGIES:
+                    self.registry.bundle(sym, st)
+            self.ready = True
+            self.warm_error = None
+        except Exception as e:  # noqa: BLE001
+            self.warm_error = f"{type(e).__name__}: {e}"
+            log.error(f"warm-up failed: {self.warm_error}")
+
+    def _cached(self, key: str, ttl: float, fn: Any) -> Any:
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit and time.time() - hit[0] < ttl:
+                return hit[1]
+        v = fn()
+        with self._lock:
+            self._cache[key] = (time.time(), v)
+        return v
+
+    # ------------------------------------------------------------------ settings: kill switch, mode
+    def controls(self) -> dict[str, Any]:
+        return {"kill_switch": bool(self.store.get_setting("kill_switch", False)),
+                "webhook_mode": self.store.get_setting("webhook_mode", "full"),
+                "auto_execute": self.s.auto_execute}
+
+    def set_controls(self, kill_switch: bool | None, webhook_mode: str | None) -> dict[str, Any]:
+        if kill_switch is not None:
+            self.store.set_setting("kill_switch", bool(kill_switch))
+            self.sink.emit("control.kill_switch", {"on": bool(kill_switch)})
+        if webhook_mode is not None:
+            if webhook_mode not in MODE_STRICTNESS:
+                raise ServiceError("INPUT_INVALID", "mode must be off|observe|resize_only|full")
+            self.store.set_setting("webhook_mode", webhook_mode)
+            self.sink.emit("control.webhook_mode", {"mode": webhook_mode})
+        return self.controls()
+
+    # ------------------------------------------------------------------ market / status
+    def status(self) -> dict[str, Any]:
+        fresh = {s: round(time.time() - t, 1) for s, t in self.market.last_snapshot.items()}
+        return {**self.s.public_view(), "ready": self.ready, "warm_error": self.warm_error,
+                "symbols": SYMBOLS, "strategies": {k: v[0] for k, v in STRATEGIES.items()},
+                "config_version": self.cfg.fingerprint, "controls": self.controls(),
+                "data_age_s": fresh, "candle_source": self.candles.source,
+                "breakers": {k: b.state for k, b in self.http.breakers.items()},
+                "webhook_path_hint": "/webhook/<WEBHOOK_TOKEN>", "metrics": self.metrics.snapshot()}
+
+    def market_view(self, symbol: str) -> dict[str, Any]:
+        self._sym(symbol)
+        t = self.http.ticker(symbol)
+        b = self.registry.any_bundle(symbol)
+        snap = self.market.snapshot(symbol, time.time())
+        tail = b.candles.iloc[-24 * 7:]
+        book = snap.book
+        return {
+            "symbol": symbol, "mark_price": float(t["mark_price"]), "spot": float(t.get("spot_price") or 0),
+            "change_24h_pct": float(t.get("mark_change_24h") or 0), "funding_rate_pct_8h": snap.funding_rate_pct_8h,
+            "open_interest_usd": float(t.get("oi_value_usd") or 0), "volume_24h_usd": float(t.get("turnover_usd") or 0),
+            "contract_value": snap.contract_value, "regime": to_dict(snap.regime), "data_time": snap.data_time,
+            "data_age_s": round(time.time() - snap.data_time, 1),
+            "candles": [{"time": int(ix.timestamp()), "open": r.open, "high": r.high, "low": r.low, "close": r.close}
+                        for ix, r in tail.iterrows()],
+            "book": {"bids": [[lv.price, lv.size] for lv in (book.bids[:25] if book else [])],
+                     "asks": [[lv.price, lv.size] for lv in (book.asks[:25] if book else [])]},
+        }
+
+    # ------------------------------------------------------------------ contract
+    def contract(self, symbol: str, strategy: str) -> dict[str, Any]:
+        self._sym(symbol, strategy)
+        b = self.registry.bundle(symbol, strategy)
+        c = to_dict(b.contract)
+        key = f"saved:{symbol}:{strategy}:{c['history_to']}"
+        if not self._cache.get(key):
+            self.store.save_contract(c)
+            self._cache[key] = (time.time(), True)
+        now = b.candles.index[-1].timestamp()
+        reg_now = to_dict(self.market.snapshot(symbol, time.time(), 1.0, b.candles.index[-1].isoformat()).regime)
+        c["current_regime"] = reg_now
+        c["current_signal"] = b.track_record_as_of(now).current_signal
+        c["candle_source"] = self.candles.source.get(symbol)
+        return c
+
+    def scenarios(self, symbol: str, strategy: str) -> dict[str, Any]:
+        self._sym(symbol, strategy)
+        b = self.registry.bundle(symbol, strategy)
+        return {"scenarios": find_scenarios(b.candles, b.regimes)}
+
+    # ------------------------------------------------------------------ check / execute
+    def check(self, *, symbol: str, strategy: str, side: str, size: int, leverage: int, equity_usd: float,
+              risk_pct: float, max_slippage_bps: float, mode: str = "full", vol_multiplier: float = 1.0,
+              scenario: str = "live", alert_id: str | None = None, alert_age_s: float = 0.0,
+              account_id: str | None = None, source: str = "web", trigger_time: float | None = None) -> dict[str, Any]:
+        self._sym(symbol, strategy)
+        now = time.time()
+        replay_time = None
+        if scenario != "live":
+            try:
+                replay_time = dt.datetime.fromisoformat(scenario).isoformat()
+            except ValueError as e:
+                raise ServiceError("INPUT_INVALID", "scenario must be 'live' or an ISO timestamp") from e
+        alert = Alert(alert_id or f"web-{uuid.uuid4().hex[:12]}", account_id or self.s.default_account_id, symbol, side,
+                      int(size), int(leverage), strategy, trigger_time if trigger_time is not None else now - alert_age_s,
+                      now, source)
+        intent = OrderIntent(alert, GuardMode(mode), vol_multiplier, replay_time, equity_usd, risk_pct, max_slippage_bps)
+        t0 = time.perf_counter()
+        verdict = self.guard.evaluate(intent, kill_switch=self.controls()["kill_switch"])
+        self.metrics.observe("check", (time.perf_counter() - t0) * 1000)
+        d = verdict.decision
+        self.metrics.inc(f"decision.{d.action}")
+        if d.fail_closed:
+            self.metrics.inc("decision.fail_closed")
+        with self._lock:
+            self._recent[d.decision_id] = d
+            while len(self._recent) > 500:
+                self._recent.popitem(last=False)
+        out = to_dict(d)
+        out["receipts"] = {lang: receipt(d, lang) for lang in ("en", "hi", "hinglish")}
+        out["is_replay"] = replay_time is not None
+        out["vol_multiplier"] = vol_multiplier
+        out["source"] = source
+        out["market"] = {k: verdict.inputs.get("market", {}).get(k) for k in ("price_source", "funding_rate_pct_8h",
+                                                                               "data_time", "contract_value")}
+        return out
+
+    def _decision(self, decision_id: str) -> tuple[Decision, dict[str, Any]]:
+        row = self.store.get_decision(decision_id)
+        if not row:
+            raise ServiceError("NOT_FOUND", "unknown decision id", 404)
+        with self._lock:
+            d = self._recent.get(decision_id)
+        return (d or decision_from_dict(row["decision"])), row
+
+    def execute(self, decision_id: str) -> dict[str, Any]:
+        d, row = self._decision(decision_id)
+        inputs = row.get("inputs", {})
+        if inputs.get("replay_time"):
+            raise ServiceError("REPLAY_PAPER_ONLY", "Replay scenarios are paper-only. Switch the scenario to Live to send orders.")
+        if time.time() - row["created_at"] > DECISION_MAX_AGE_S:
+            raise ServiceError("DECISION_EXPIRED", "This decision is older than 3 minutes; run the check again on fresh data.")
+        if d.action == "BLOCK":
+            raise ServiceError("BLOCKED", "Sentinel blocked this order. A blocked order is never sent.", 409)
+        if self.controls()["kill_switch"]:
+            raise ServiceError("KILL_SWITCH_ACTIVE", "Global kill switch is on; no new orders are sent.", 409)
+        if not self.s.has_keys:
+            raise ServiceError("NO_API_KEY", "No Delta API key configured. Set DELTA_API_KEY and DELTA_API_SECRET "
+                                             "(testnet Demo-account key) and restart.", 400)
+        try:
+            order = approve_entry(d, self.s.max_order_contracts)
+        except InvariantViolation as e:
+            raise ServiceError("INVARIANT", str(e), 409) from e
+        res = self.executor.execute(order)
+        if res.get("status") == "duplicate":
+            return {"idempotent": True, "message": "This alert already produced an order; no second order was sent.",
+                    "previous": res.get("previous"), "client_order_id": order.client_order_id}
+        if res.get("status") == "error":
+            err = str(res.get("error", ""))
+            code = next((k for k in ("ip_not_whitelisted_for_api_key", "invalid_api_key", "Signature Mismatch",
+                                     "SignatureExpired", "UnauthorizedApiAccess") if k in err), None)
+            friendly = DeltaError("", code=code).friendly if code else err
+            raise ServiceError("EXCHANGE_ERROR", friendly, 502, {"raw": err[:300], "intent_id": order.intent_id})
+        return {"order": res, "sent": to_dict(order), "client_order_id": order.client_order_id}
+
+    # ------------------------------------------------------------------ account / protect / hedge
+    def account(self) -> dict[str, Any]:
+        if not self.s.has_keys:
+            return {"api_key_configured": False, "positions": [], "equity_usd": None, "env": self.s.delta_env}
+        try:
+            pos = self.accounts.positions(self.s.default_account_id)
+            eq = self.accounts.wallet_equity()
+            bal = self.http.wallet()
+        except DeltaError as e:
+            return {"api_key_configured": True, "error": e.friendly, "error_code": e.code, "positions": [],
+                    "env": self.s.delta_env}
+        return {"api_key_configured": True, "env": self.s.delta_env, "equity_usd": eq, "positions": to_dict(pos),
+                "balances": [{"asset": b.get("asset_symbol"), "balance": b.get("balance"),
+                              "available": b.get("available_balance")} for b in bal if float(b.get("balance") or 0)]}
+
+    def protect(self, *, symbol: str, size: int, horizon_hours: float, risk_budget_usd: float,
+                liquidation_price: float | None = None, entry_price: float | None = None, scenario: str = "live",
+                vol_multiplier: float = 1.0, use_live_position: bool = False) -> dict[str, Any]:
+        self._sym(symbol)
+        source = "manual input"
+        if use_live_position:
+            live = [p for p in self.accounts.positions(self.s.default_account_id) if p.symbol == symbol]
+            if not live:
+                raise ServiceError("NO_POSITION", f"No open {symbol} position on the {self.s.delta_env} account.")
+            size, liquidation_price, entry_price = live[0].size, live[0].liquidation_price, live[0].entry_price
+            source = f"live {self.s.delta_env} position"
+        replay_time = None if scenario == "live" else dt.datetime.fromisoformat(scenario).isoformat()
+        try:
+            snap = self.market.snapshot(symbol, time.time(), vol_multiplier, replay_time)
+            rets = self.market.hourly_returns(symbol, replay_time)
+        except Exception as e:  # noqa: BLE001 - fail closed: no plan without data
+            raise ServiceError("DATA_UNAVAILABLE", f"Live data failed; cannot assess risk: {type(e).__name__}", 503) from e
+        pos = Position(self.s.default_account_id, symbol, int(size), entry_price, liquidation_price, horizon_hours,
+                       risk_budget_usd)
+        plan = assess_position(pos, snap, rets, self.cfg)
+        pid = "p_" + uuid.uuid4().hex[:16]
+        out = to_dict(plan)
+        out.update(plan_id=pid, position_source=source, is_replay=replay_time is not None, price=snap.price,
+                   regime=to_dict(snap.regime), receipts={l: protection_receipt(plan, l) for l in ("en", "hi", "hinglish")})
+        self.store.save_protection(pid, out, {"position": to_dict(pos), "market": to_dict(snap),
+                                              "config": self.cfg.to_dict(), "returns_n": len(rets)})
+        if plan.action == "HEDGE":
+            self.sink.emit("hedge.proposed", {"plan_id": pid, "size": plan.hedge.size if plan.hedge else 0})
+        return out
+
+    def hedge(self, plan_id: str) -> dict[str, Any]:
+        row = self.store.get_protection(plan_id)
+        if not row:
+            raise ServiceError("NOT_FOUND", "unknown plan id", 404)
+        p = row["plan"]
+        if p.get("is_replay"):
+            raise ServiceError("REPLAY_PAPER_ONLY", "Replay scenarios are paper-only.")
+        if p["action"] != "HEDGE":
+            raise ServiceError("NO_HEDGE", "No hedge was proposed for this plan.")
+        if not self.s.has_keys:
+            raise ServiceError("NO_API_KEY", "No Delta API key configured.")
+        from sentinel_core.types import ProtectionPlan
+        plan = ProtectionPlan(**{k: v for k, v in p.items() if k in ProtectionPlan.__dataclass_fields__})
+        plan.hedge = OrderLeg(**p["hedge"])
+        order = approve_hedge(plan, plan_id, self.s.max_order_contracts)   # always reduce_only=True
+        res = self.executor.execute(order)
+        if res.get("status") == "error":
+            raise ServiceError("EXCHANGE_ERROR", str(res.get("error")), 502)
+        return {"order": res, "sent": to_dict(order)}
+
+    # ------------------------------------------------------------------ value / replay / radar
+    def replay(self, symbol: str, strategy: str, notional_usd: float) -> dict[str, Any]:
+        self._sym(symbol, strategy)
+        b = self.registry.bundle(symbol, strategy)
+        r = replay(b.trades, b.contract.contract_mean, b.contract.contract_std, self.cfg, notional_usd)
+        r["strategy_name"] = b.contract.strategy_name
+        r["grade"] = b.contract.grade
+        return r
+
+    def _paths(self) -> list[cohort_mod.StrategyPath]:
+        def build() -> list[cohort_mod.StrategyPath]:
+            out = []
+            for sym in SYMBOLS:
+                for st in STRATEGIES:
+                    b = self.registry.bundle(sym, st)
+                    out.append(cohort_mod.StrategyPath(f"{sym}:{st}", b.trades,
+                                                       guard_multipliers(b.trades, b.contract.contract_mean,
+                                                                         b.contract.contract_std, self.cfg)))
+            return out
+        return self._cached("paths", 600, build)
+
+    def value(self, *, n_users: int, start_capital: float, exposure: float, churn_loss_pct: float,
+              harsh_churn_pct: float, fee_rate_pct: float, bot_users: int, seed: int) -> dict[str, Any]:
+        paths = self._paths()
+        base = cohort_mod.simulate(paths, n_users, start_capital, exposure, churn_loss_pct, 10.0, 90, fee_rate_pct, seed)
+        harsh = cohort_mod.simulate(paths, n_users, start_capital, exposure, harsh_churn_pct, 10.0, 90, fee_rate_pct, seed)
+        return {"base": base, "harsh": harsh, "platform": cohort_mod.platform_scale(base, bot_users),
+                "label": "Simulated on real Delta price history; user behaviour is modelled (see ASSUMPTIONS.md)."}
+
+    def radar(self, seed: int | None = None) -> dict[str, Any]:
+        seed = seed if seed is not None else int(time.strftime("%Y%m%d"))
+
+        def build() -> dict[str, Any]:
+            now = time.time()
+            snaps = {s: self.market.snapshot(s, now) for s in SYMBOLS}
+            tracks = {(s, st): self.registry.track_record(s, st, now) for s in SYMBOLS for st in STRATEGIES}
+            r = risk_radar(snaps, tracks, now, 750, seed, self.cfg)
+            r["regimes"] = {s: snaps[s].regime.label for s in SYMBOLS}
+            r["generated_at"] = now
+            return r
+        return self._cached(f"radar:{seed}", 60, build)
+
+    # ------------------------------------------------------------------ explain
+    def explain(self, decision_id: str, lang: str, question: str | None) -> dict[str, Any]:
+        d, _ = self._decision(decision_id)
+        facts = {"action": d.action, "computed_action": d.computed_action, "mode": d.mode, "symbol": d.symbol,
+                 "strategy": d.strategy, "requested": to_dict(d.requested), "approved": to_dict(d.approved),
+                 "regime": d.regime.label, "binding_check": d.binding_check, "reason_codes": d.reason_codes,
+                 "checks": [{"id": c.id, "name": c.name, "status": c.status, "summary": c.summary, "detail": c.detail,
+                             "numbers": c.numbers} for c in d.checks],
+                 "receipt": d.receipt, "receipts": {l: receipt(d, l) for l in ("en", "hi", "hinglish")}}
+        text, src = self.explainer.explain(to_dict(facts), lang, question)
+        return {"text": text, "source": src, "lang": lang}
+
+    # ------------------------------------------------------------------ chaos / webhook
+    def chaos(self, scenario: str = "live") -> dict[str, Any]:
+        """A random risky alert (server-side randomness: proves nothing is scripted)."""
+        r = random.Random()
+        kind = r.choice(["huge_size", "max_leverage", "stale", "against_regime", "duplicate", "thin_book"])
+        sym = r.choice(list(SYMBOLS))
+        params: dict[str, Any] = dict(symbol=sym, strategy=r.choice(list(STRATEGIES)), side=r.choice(["buy", "sell"]),
+                                      size=r.randint(20, 400), leverage=r.choice([20, 25, 50, 100]),
+                                      equity_usd=r.choice([300, 500, 1000, 2500]), risk_pct=r.choice([0.5, 1, 2]),
+                                      max_slippage_bps=r.choice([2, 5, 10]), scenario=scenario, source="chaos")
+        if kind == "huge_size":
+            params["size"] = r.randint(800, 3000)
+        if kind == "stale":
+            params["alert_age_s"] = r.randint(120, 900)
+        if kind == "thin_book":
+            params["max_slippage_bps"] = 0.5
+        if kind == "duplicate":
+            aid = f"chaos-dup-{uuid.uuid4().hex[:8]}"
+            self.check(**{**params, "alert_id": aid})
+            params["alert_id"] = aid
+        out = self.check(**params)
+        out["chaos_kind"] = kind
+        return out
+
+    def webhook(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """TradingView JSON -> guard -> (optional) testnet order. Bad input fails closed."""
+        sym = str(payload.get("symbol", "")).upper().replace(".P", "").replace("PERP", "")
+        strategy = payload.get("strategy") or payload.get("strategy_id")
+        side = str(payload.get("side", "")).lower()
+        try:
+            size = int(float(payload.get("qty", payload.get("size", 0))))
+            lev = int(float(payload.get("leverage", 10)))
+        except (TypeError, ValueError) as e:
+            raise ServiceError("INPUT_INVALID", "qty and leverage must be numbers") from e
+        trig = _parse_time(payload.get("trigger_time"))
+        stored = self.controls()["webhook_mode"]
+        req_mode = str(payload.get("mode", stored))
+        if req_mode not in MODE_STRICTNESS:
+            req_mode = stored
+        mode = max((stored, req_mode), key=lambda m: MODE_STRICTNESS[m])   # an alert can tighten, never loosen
+        if sym not in SYMBOLS or strategy not in STRATEGIES or side not in ("buy", "sell") or not 1 <= size <= 100000 \
+                or not 1 <= lev <= 200:
+            raise ServiceError("INPUT_INVALID", f"symbol must be {list(SYMBOLS)}, strategy one of {list(STRATEGIES)}, "
+                                                "side buy|sell, qty 1..100000, leverage 1..200")
+        alert_id = str(payload.get("alert_id") or "tv-" + hashlib.sha256(
+            f"{sym}|{side}|{size}|{payload.get('trigger_time')}|{strategy}".encode()).hexdigest()[:20])[:64]
+        res = self.check(symbol=sym, strategy=strategy, side=side, size=size, leverage=lev,
+                         equity_usd=float(payload.get("equity_usd", 1000)), risk_pct=float(payload.get("risk_pct", 1)),
+                         max_slippage_bps=float(payload.get("max_slippage_bps", 10)), mode=mode, alert_id=alert_id,
+                         source="tradingview", trigger_time=trig if trig is not None else time.time())
+        out = {"decision_id": res["decision_id"], "action": res["action"], "computed_action": res["computed_action"],
+               "mode": mode, "approved": res["approved"], "reason_codes": res["reason_codes"], "receipt": res["receipt"]}
+        if self.s.auto_execute and res["action"] != "BLOCK" and self.s.has_keys:
+            try:
+                out["execution"] = self.execute(res["decision_id"])
+            except ServiceError as e:
+                out["execution_error"] = {"code": e.code, "message": e.message}
+        return out
+
+    def _sym(self, symbol: str, strategy: str | None = None) -> None:
+        if symbol not in SYMBOLS:
+            raise ServiceError("INPUT_INVALID", f"symbol must be one of {list(SYMBOLS)}")
+        if strategy is not None and strategy not in STRATEGIES:
+            raise ServiceError("INPUT_INVALID", f"strategy must be one of {list(STRATEGIES)}")
+
+
+def _parse_time(v: Any) -> float | None:
+    if v in (None, ""):
+        return None
+    try:
+        f = float(v)
+        return f / 1000 if f > 1e11 else f
+    except (TypeError, ValueError):
+        pass
+    try:
+        return dt.datetime.fromisoformat(str(v).replace("Z", "+00:00")).timestamp()
+    except ValueError as e:
+        raise ServiceError("INPUT_INVALID", "trigger_time must be ISO-8601 or unix time") from e

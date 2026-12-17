@@ -1,124 +1,216 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sentinel · AI guard for Delta Exchange Trading Bot</title>
-<link rel="stylesheet" href="/static/style.css">
-<script src="/static/vendor/chart.umd.min.js"></script>
-<script src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+<title>Sentinel · pre-trade risk guard for Delta Exchange</title>
+<meta name="description" content="Sentinel checks every TradingView alert against live Delta data and the strategy's own track record, then allows, resizes, blocks or hedges.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Devanagari:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/theme.js"></script>
+<script defer src="/static/vendor/chart.umd.min.js"></script>
+<script defer src="/static/vendor/lightweight-charts.standalone.production.js"></script>
+<script defer src="/static/app.js"></script>
 </head>
 <body>
-<header class="top">
-  <div class="brand"><span class="logo">◆</span> <b>SENTINEL</b> <span class="muted">AI guard-rail for Delta Exchange Trading Bot + Algo Builder</span></div>
-  <div class="pills" id="statusPills"></div>
+<a class="skip" href="#main">Skip to the journey</a>
+
+<header class="topbar">
+  <div class="brand">
+    <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 12h10" stroke="currentColor" stroke-width="2"/></svg>
+    <div><b>Sentinel</b><span class="sub">pre-trade risk guard · Delta Exchange</span></div>
+  </div>
+  <div class="top-status">
+    <span class="pill env" id="envPill" title="Orders go to Delta's testnet (Demo account); market data is live production data.">TESTNET orders · LIVE data</span>
+    <span class="pill fresh" id="freshPill" aria-live="polite">connecting…</span>
+  </div>
+  <div class="top-actions">
+    <div class="seg small" role="group" aria-label="Receipt language">
+      <button type="button" data-lang="en" class="on" aria-pressed="true">EN</button>
+      <button type="button" data-lang="hi" aria-pressed="false" lang="hi">हिं</button>
+      <button type="button" data-lang="hinglish" aria-pressed="false">Hinglish</button>
+    </div>
+    <button type="button" class="btn ghost icon" id="themeBtn" aria-label="Switch colour theme"><span aria-hidden="true">◐</span></button>
+    <button type="button" class="btn kill" id="killBtn" aria-pressed="false" title="Global kill switch: pause all new orders">Kill switch: off</button>
+  </div>
 </header>
 
-<section class="marketbar card">
-  <div class="symtabs" id="symTabs"></div>
-  <div class="mstats" id="mStats"><span class="muted">Loading live Delta market data…</span></div>
-  <div id="miniChart" class="minichart"></div>
+<div class="banner hidden" id="banner" role="alert"></div>
+
+<section class="marketbar" aria-label="Live Delta market">
+  <div class="symtabs" role="tablist" aria-label="Instrument" id="symTabs">
+    <button role="tab" type="button" data-sym="BTCUSD" aria-selected="true" class="on">BTCUSD</button>
+    <button role="tab" type="button" data-sym="ETHUSD" aria-selected="false">ETHUSD</button>
+  </div>
+  <dl class="mstats" id="mStats">
+    <div><dt>Mark</dt><dd class="skel">&nbsp;</dd></div>
+    <div><dt>24h</dt><dd class="skel">&nbsp;</dd></div>
+    <div><dt><span class="term" tabindex="0" data-tip="Today's market state: how volatile it is (low / mid / high, versus its own past) and how cleanly it trends (choppy / mixed / trending).">Regime</span></dt><dd class="skel">&nbsp;</dd></div>
+    <div><dt><span class="term" tabindex="0" data-tip="Every 8 hours longs pay shorts (or the reverse). Positive means longs pay.">Funding / 8h</span></dt><dd class="skel">&nbsp;</dd></div>
+  </dl>
+  <div id="miniChart" class="minichart" aria-label="Last 7 days, hourly candles" role="img"></div>
 </section>
 
-<nav class="stepper">
-  <a href="#s1"><b>1</b> Strategy & Health Contract</a>
-  <a href="#s2"><b>2</b> Alert → Sentinel decision</a>
-  <a href="#s3"><b>3</b> Order on Delta</a>
-  <a href="#s4"><b>4</b> Protect open position</a>
-  <a href="#s5"><b>5</b> Value for Delta</a>
-  <a href="#s6"><b>6</b> Activity log</a>
-</nav>
+<div class="layout">
+  <nav class="stepper" aria-label="Journey">
+    <ol>
+      <li><a href="#s1"><span class="n">1</span><span>Health Contract</span></a></li>
+      <li><a href="#s2"><span class="n">2</span><span>Alert</span></a></li>
+      <li><a href="#s3"><span class="n">3</span><span>Decision receipt</span></a></li>
+      <li><a href="#s4"><span class="n">4</span><span>Send order</span></a></li>
+      <li><a href="#s5"><span class="n">5</span><span>Protect / hedge</span></a></li>
+      <li><a href="#s6"><span class="n">6</span><span>Value for Delta</span></a></li>
+      <li><a href="#s7"><span class="n">7</span><span>Activity log</span></a></li>
+    </ol>
+  </nav>
 
-<main class="grid">
-  <!-- 1. strategy / contract -->
-  <section class="card" id="s1">
-    <h2><span class="num">1</span> Your strategy's Health Contract</h2>
-    <p class="muted small">Pick the TradingView / Algo Builder strategy your bot runs. Sentinel backtests it on Delta's own 1h history and learns where it makes and loses money.</p>
-    <div class="row">
-      <label>Strategy <select id="strategy"></select></label>
-    </div>
-    <div id="contractBox" class="loading">Building contract from Delta history…</div>
-  </section>
-
-  <!-- 2. alert + decision -->
-  <section class="card" id="s2">
-    <h2><span class="num">2</span> An alert arrives → Sentinel decides</h2>
-    <p class="muted small">This is what a TradingView webhook would send. Change anything and run the check again.</p>
-    <form id="alertForm" class="form">
-      <div class="seg" id="sideSeg">
-        <button type="button" data-side="buy" class="on buy">BUY / long</button>
-        <button type="button" data-side="sell" class="sell">SELL / short</button>
+  <main id="main">
+    <!-- 1 ─────────────────────────────────────────────── -->
+    <section class="card" id="s1" aria-labelledby="h1">
+      <header class="card-h">
+        <h2 id="h1"><span class="n">1</span>Strategy Health Contract</h2>
+        <label class="inline">Strategy
+          <select id="strategy" aria-label="Strategy"></select>
+        </label>
+      </header>
+      <p class="lede">Sentinel backtests the strategy on Delta's own hourly history (fees and slippage included), tags every trade with the market regime it was taken in, and keeps watching live results for drift. This label could ship as a verified badge in Algo Builder.</p>
+      <div id="contractBox" class="contract" aria-busy="true">
+        <div class="skel block"></div>
       </div>
-      <label>Size (contracts) <input type="number" id="size" value="50" min="1"></label>
-      <label>Leverage (×) <input type="number" id="leverage" value="20" min="1" max="200"></label>
-      <label>Account equity ($) <input type="number" id="equity" value="1000" min="1"></label>
-      <label>Max risk per trade (%) <input type="number" id="risk" value="1" step="0.1" min="0.1"></label>
-      <label>Max slippage (bps) <input type="number" id="slip" value="10" min="1"></label>
-      <label class="wide">Market scenario <select id="scenario"><option value="live">Live now (Delta real-time)</option></select></label>
-      <details class="wide"><summary>Alert hygiene inputs</summary>
-        <label>Alert id <input type="text" id="alertId" placeholder="e.g. tv-123 (repeat to test duplicates)"></label>
-        <label>Alert age (s) <input type="number" id="alertAge" value="0" min="0"></label>
+    </section>
+
+    <!-- 2 ─────────────────────────────────────────────── -->
+    <section class="card" id="s2" aria-labelledby="h2">
+      <header class="card-h"><h2 id="h2"><span class="n">2</span>An alert arrives</h2>
+        <span class="muted small">Same fields a TradingView webhook sends. Change anything; the decision re-runs.</span></header>
+      <form id="alertForm" class="alert-form" novalidate>
+        <div class="field wide">
+          <span class="lbl" id="sideLbl">Side</span>
+          <div class="seg" role="group" aria-labelledby="sideLbl" id="sideSeg">
+            <button type="button" data-side="buy" class="on buy" aria-pressed="true">Buy · long</button>
+            <button type="button" data-side="sell" class="sell" aria-pressed="false">Sell · short</button>
+          </div>
+        </div>
+        <label class="field">Size <span class="hint">contracts</span><input id="size" type="number" inputmode="numeric" min="1" max="100000" value="20"></label>
+        <label class="field">Leverage <span class="hint">×</span><input id="leverage" type="number" inputmode="numeric" min="1" max="200" value="20"></label>
+        <label class="field">Account equity <span class="hint">USD</span><input id="equity" type="number" inputmode="decimal" min="1" value="1000"></label>
+        <label class="field">Max risk per trade <span class="hint">% of equity</span><input id="risk" type="number" inputmode="decimal" min="0.1" step="0.1" value="1"></label>
+        <label class="field">Max slippage <span class="hint">bps</span><input id="slip" type="number" inputmode="decimal" min="0.5" step="0.5" value="10"></label>
+        <label class="field">Alert id <span class="hint">repeat one to test duplicates</span><input id="alertId" type="text" maxlength="64" placeholder="auto" autocomplete="off"></label>
+      </form>
+
+      <div class="judge" aria-label="Judge controls">
+        <div class="judge-row">
+          <span class="lbl">Market</span>
+          <div class="chips" id="scenarioChips" role="group" aria-label="Market scenario">
+            <button type="button" class="chip on" data-scn="live" aria-pressed="true">Live now</button>
+          </div>
+        </div>
+        <div class="judge-row">
+          <label class="lbl" for="volSlider">What if volatility is <output id="volOut">1.0×</output>?</label>
+          <input type="range" id="volSlider" min="0.5" max="3" step="0.1" value="1" aria-describedby="volHelp">
+          <span class="muted small" id="volHelp">Stresses today's volatility; the regime and every check are recomputed.</span>
+        </div>
+        <div class="judge-row">
+          <span class="lbl" id="ladderLbl"><span class="term" tabindex="0" data-tip="How much power Sentinel has. Observe: only logs what it would do. Resize-only: may shrink orders but not block them. Full guard: may block.">Trust Ladder</span></span>
+          <div class="seg" role="group" aria-labelledby="ladderLbl" id="modeSeg">
+            <button type="button" data-mode="observe" aria-pressed="false">Observe</button>
+            <button type="button" data-mode="resize_only" aria-pressed="false">Resize-only</button>
+            <button type="button" data-mode="full" class="on" aria-pressed="true">Full guard</button>
+          </div>
+        </div>
+        <div class="actions">
+          <button type="button" class="btn primary" id="checkBtn">Simulate TradingView alert</button>
+          <button type="button" class="btn" id="chaosBtn" title="Fires a random risky alert generated on the server">Chaos alert</button>
+        </div>
+      </div>
+
+      <details class="webhook">
+        <summary>Connect a real TradingView alert</summary>
+        <p class="small">Delta's native alert carries <code>symbol</code>, <code>side</code>, <code>qty</code>, <code>trigger_time</code> and a <code>strategy_id</code>. Sentinel also needs to know <em>which</em> Health Contract applies, so set <code>strategy</code> (or <code>strategy_id</code>) to one of the keys above. Point the alert at <code>POST https://&lt;your-host&gt;/webhook/&lt;WEBHOOK_TOKEN&gt;</code>; the token lives only in the server's environment.</p>
+        <pre class="code" id="tvTemplate"></pre>
+        <button type="button" class="btn small" id="copyTpl">Copy message template</button>
       </details>
-      <button type="submit" class="primary wide" id="checkBtn">Run Sentinel check</button>
-    </form>
-    <div id="decisionBox"></div>
-  </section>
+    </section>
 
-  <!-- 3. execution -->
-  <section class="card" id="s3">
-    <h2><span class="num">3</span> Send the order to Delta</h2>
-    <p class="muted small" id="execHint">Run a check first. Sentinel sends only what it approved: the resized size and leverage. You can override it, and the override is logged.</p>
-    <div class="btnrow">
-      <button id="sendBtn" class="primary" disabled>Send approved order</button>
-      <button id="overrideBtn" class="ghost" disabled>Override: send original</button>
-    </div>
-    <div id="execBox"></div>
-    <div class="webhook">
-      <h3>Connect TradingView</h3>
-      <p class="small muted">Point a TradingView alert's webhook at this URL. Every alert goes through the same checks, and approved orders are placed automatically.</p>
-      <code id="webhookUrl"></code>
-      <pre id="webhookCurl" class="small"></pre>
-    </div>
-  </section>
+    <!-- 3 ─────────────────────────────────────────────── -->
+    <section class="card" id="s3" aria-labelledby="h3">
+      <header class="card-h"><h2 id="h3"><span class="n">3</span>Decision receipt</h2>
+        <span class="muted small mono" id="decMeta"></span></header>
+      <div id="decisionBox" aria-live="polite">
+        <div class="empty">Run an alert in step 2 to see Sentinel's verdict.</div>
+      </div>
+    </section>
 
-  <!-- 4. protect -->
-  <section class="card" id="s4">
-    <h2><span class="num">4</span> Protect an open position (overnight risk)</h2>
-    <p class="muted small">Sentinel estimates how much an open position could lose before you check it again. If that is over your limit, it prepares a reduce-only hedge order.</p>
-    <div class="form">
-      <label>Position (contracts, − = short) <input type="number" id="pSize" value="300"></label>
-      <label>Horizon (hours) <input type="number" id="pHorizon" value="12" min="1"></label>
-      <label>Max acceptable loss ($) <input type="number" id="pLimit" value="150" min="1"></label>
-      <label class="wide">Scenario <select id="pScenario"><option value="live">Live now</option></select></label>
-      <button class="ghost" id="loadPosBtn" type="button">Load my Delta positions</button>
-      <button class="primary" id="protectBtn" type="button">Check position risk</button>
-    </div>
-    <div id="posList" class="small"></div>
-    <div id="protectBox"></div>
-  </section>
+    <!-- 4 ─────────────────────────────────────────────── -->
+    <section class="card" id="s4" aria-labelledby="h4">
+      <header class="card-h"><h2 id="h4"><span class="n">4</span>Send the order to Delta</h2>
+        <span class="muted small">Testnet (Demo account). Sentinel sends the <b>approved</b> size, never more, and never a blocked order.</span></header>
+      <div id="orderBox"><div class="empty">The order panel unlocks after a live decision.</div></div>
+    </section>
 
-  <!-- 5. value -->
-  <section class="card span2" id="s5">
-    <h2><span class="num">5</span> Value for Delta: what protected bot users are worth</h2>
-    <p class="muted small">Cohort simulation on Delta's real history: simulated Trading Bot users start every week on all 4 strategies and both coins, run for 90 days, and quit if they lose a set share of their capital. We compare trading every alert (today) with trading through Sentinel's walk-forward decisions.</p>
-    <div class="form five">
-      <label>Trading Bot users <input type="number" id="vUsers" value="10000" min="1"></label>
-      <label>Starting capital ($) <input type="number" id="vCap" value="1000" min="1"></label>
-      <label>Exposure (× equity) <input type="number" id="vExp" value="3" step="0.5" min="0.5"></label>
-      <label>User quits after losing (%) <input type="number" id="vChurn" value="50" min="5" max="95"></label>
-      <label>Delta taker fee (%) <input type="number" id="vFee" value="0.05" step="0.01" min="0"></label>
-      <button class="primary" id="valueBtn" type="button">Recalculate</button>
-    </div>
-    <div id="valueBox" class="loading">Simulating…</div>
-  </section>
+    <!-- 5 ─────────────────────────────────────────────── -->
+    <section class="card" id="s5" aria-labelledby="h5">
+      <header class="card-h"><h2 id="h5"><span class="n">5</span>Protect an open position</h2>
+        <span class="muted small">EWMA volatility → 95% <span class="term" tabindex="0" data-tip="Value at Risk: the loss a bad day could bring. 95% means only about 1 day in 20 should be worse.">VaR</span> → reduce-only hedge if it breaks your budget.</span></header>
+      <form class="alert-form" id="protectForm" novalidate>
+        <label class="field">Position <span class="hint">contracts, minus = short</span><input id="pSize" type="number" value="300"></label>
+        <label class="field">Horizon <span class="hint">hours</span><input id="pHorizon" type="number" min="1" max="168" value="24"></label>
+        <label class="field">Risk budget <span class="hint">USD</span><input id="pBudget" type="number" min="1" value="100"></label>
+        <label class="field">Liquidation price <span class="hint">optional</span><input id="pLiq" type="number" min="0" placeholder="—"></label>
+        <label class="field check"><input id="pLive" type="checkbox"> Use my live testnet position</label>
+      </form>
+      <div class="actions"><button type="button" class="btn primary" id="protectBtn">Assess position</button></div>
+      <div id="protectBox"></div>
+    </section>
 
-  <!-- 6. log -->
-  <section class="card span2" id="s6">
-    <h2><span class="num">6</span> Activity log <span class="muted small">(decisions, Delta orders, and paper P&L of blocked trades)</span></h2>
-    <div id="logBox"></div>
-  </section>
-</main>
-<footer class="muted small">Market data: Delta Exchange India production API (live). Orders: your own Delta API key on the configured environment. All decisions are computed live by the code in this repository; nothing is scripted.</footer>
-<script src="/static/app.js"></script>
+    <!-- 6 ─────────────────────────────────────────────── -->
+    <section class="card" id="s6" aria-labelledby="h6">
+      <header class="card-h"><h2 id="h6"><span class="n">6</span>Value for Delta</h2>
+        <div class="tabs" role="tablist" aria-label="Value views">
+          <button role="tab" type="button" id="tab-cohort" aria-controls="pane-cohort" aria-selected="true" class="on">Cohort &amp; fees</button>
+          <button role="tab" type="button" id="tab-replay" aria-controls="pane-replay" aria-selected="false">Guard on / off</button>
+          <button role="tab" type="button" id="tab-radar" aria-controls="pane-radar" aria-selected="false">Delta Risk Radar</button>
+        </div>
+      </header>
+
+      <div role="tabpanel" id="pane-cohort" aria-labelledby="tab-cohort">
+        <p class="lede">750 simulated bot users replayed on real Delta history, each quitting when losses cross a personal pain threshold. Same strategies, with and without Sentinel. <b>Fees = volume × time on platform.</b></p>
+        <div class="sliders" id="valueSliders"></div>
+        <div class="kpis" id="valueKpis"><div class="skel block"></div></div>
+        <div class="chart-wrap"><canvas id="survivalChart" aria-label="Share of users still trading by day, with and without Sentinel" role="img"></canvas></div>
+        <p class="small muted" id="valueNote"></p>
+      </div>
+
+      <div role="tabpanel" id="pane-replay" aria-labelledby="tab-replay" hidden>
+        <p class="lede">The selected strategy replayed trade by trade with and without Sentinel's regime-edge and drift decisions, using only information available at each moment. Unflattering results are shown as they are.</p>
+        <div class="saved" id="savedBox"></div>
+        <div class="chart-wrap"><canvas id="replayChart" aria-label="Cumulative P&L with and without Sentinel" role="img"></canvas></div>
+      </div>
+
+      <div role="tabpanel" id="pane-radar" aria-labelledby="tab-radar" hidden>
+        <p class="lede">Exchange-side view. A <b>simulated</b> population of 750 bot orders is pushed through the real engine against <b>today's live</b> Delta market: how much leveraged exposure would Sentinel remove?</p>
+        <div id="radarBox"><div class="skel block"></div></div>
+      </div>
+    </section>
+
+    <!-- 7 ─────────────────────────────────────────────── -->
+    <section class="card" id="s7" aria-labelledby="h7">
+      <header class="card-h"><h2 id="h7"><span class="n">7</span>Activity log</h2>
+        <button type="button" class="btn small ghost" id="logRefresh">Refresh</button></header>
+      <div class="table-wrap"><table class="log" id="logTable"><caption class="sr-only">Decisions, orders and hedges, newest first</caption>
+        <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Instrument</th><th scope="col">Requested → sent</th><th scope="col">Mode</th><th scope="col">Why</th></tr></thead>
+        <tbody><tr><td colspan="6" class="empty">No activity yet.</td></tr></tbody></table></div>
+    </section>
+
+    <footer class="disclaimer">
+      <p><b>Risk disclaimer.</b> Sentinel reduces risk; it does not guarantee profit and is not investment advice. Backtests, simulations and testnet orders are labelled as such and do not predict future results. Leveraged derivatives can lose more than you expect. SEBI found 87.7% of individual equity-derivatives traders made net losses in FY26.</p>
+      <p class="muted small">Team SuperOX · Delta Exchange × Techfest IIT Bombay · <span class="mono" id="cfgVer"></span></p>
+    </footer>
+  </main>
+</div>
+<div class="tip" id="tip" role="tooltip" hidden></div>
 </body>
 </html>

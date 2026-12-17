@@ -37,7 +37,8 @@ def approve_entry(decision: Decision, max_contracts: int) -> ApprovedOrder:
     if decision.action == "BLOCK" or decision.approved.size < 1:
         raise InvariantViolation("BLOCKED decision can never be sent (invariant c)")
     size = min(decision.approved.size, decision.requested.size, max_contracts)
-    order = ApprovedOrder(decision.decision_id, decision.account_id, decision.symbol, decision.approved.side, size,
+    from .decide import intent_id_for
+    order = ApprovedOrder(intent_id_for(decision.account_id, decision.alert_id), decision.account_id, decision.symbol, decision.approved.side, size,
                           decision.approved.leverage, False, decision.requested.size, "entry")
     assert_sendable(order)
     return order

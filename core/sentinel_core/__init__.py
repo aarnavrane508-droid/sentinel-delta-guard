@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from .config import DEFAULT_CONFIG, ConfigError, SentinelConfig
 from .contract import ContractBundle, build_contract
-from .decide import blocked, decide, decision_id_for
+from .decide import blocked, decide, decision_id_for, intent_id_for
 from .explain import receipt
 from .guard import GuardVerdict, OrderExecutor, OrderIntent, PreTradeGuard
 from .protect import assess_position
@@ -33,5 +33,5 @@ __all__ = [
     "MarketSnapshot", "OrderBook", "OrderExecutor", "OrderIntent", "OrderLeg", "Position", "PreTradeGuard",
     "ProtectionPlan", "RegimeState", "SentinelConfig", "StrategyContract", "TrackRecord", "TradeRecord",
     "approve_entry", "approve_hedge", "assert_sendable", "assess_position", "blocked", "build_contract", "decide",
-    "decision_id_for", "guard_multipliers", "receipt", "replay", "to_dict", "__version__",
+    "decision_id_for", "intent_id_for", "guard_multipliers", "receipt", "replay", "to_dict", "__version__",
 ]

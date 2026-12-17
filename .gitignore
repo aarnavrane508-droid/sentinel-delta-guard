@@ -13,3 +13,12 @@ __pycache__/
 .ruff_cache/
 .pytest_cache/
 artifacts/screenshots/tmp/
+*.db-shm
+*.db-wal
+*.db-journal
+data/cache/
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/

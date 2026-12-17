@@ -1,0 +1,23 @@
+# Sentinel design brief
+
+**Audience.** (1) A retail F&O / crypto-perps trader in India running a TradingView bot on Delta, often on a phone, often reading English as a second language. (2) A Delta product manager judging whether this could ship inside the Trading Bot. (3) Hackathon judges who will take the keyboard.
+
+**Tone.** Calm, exact, accountable. A risk tool should feel like a well-kept ledger or a flight checklist, not a casino and not a generic "AI dashboard". No gradients, no glow, no neon. Numbers are the hero; colour is reserved for verdicts.
+
+**Principles borrowed (not copied) from real products.**
+- *Stripe Radar's* rule/score receipts: every automated decision shows the rule that fired and the number that tripped it.
+- *Zerodha Kite / Nudge*: risk warnings inline at the point of order, in plain language, with Hindi support; no modal walls.
+- *Aviation checklists / Apple Health "nutrition-label" cards*: scannable rows, one status glyph per row, left-aligned labels, right-aligned tabular numbers.
+
+**Tokens.**
+- Type: IBM Plex Sans (UI), IBM Plex Mono (all numbers, ids, codes, tabular), IBM Plex Sans Devanagari (Hindi). Scale 12 / 13 / 15 / 18 / 24 / 32 / 48 (1.25 ratio, 48 reserved for the verdict badge and grade letter).
+- Colour (light / dark): paper `#F5F3EE` / ink `#0F1316`; surface `#FFFFFF` / `#161B20`; line `#E2DED5` / `#262D34`; text `#14181C` / `#E6E8EA`; muted `#5E646B` / `#98A0A8`.
+  Verdicts (AA on both themes, always paired with an icon + word): ALLOW `#17804D`, RESIZE `#A86400`, BLOCK `#BE2F26`, HEDGE `#2C64B8`. Brand mark: ink + a single 2px "guard line".
+- Spacing 4-pt grid (4, 8, 12, 16, 24, 32, 48). Radius 6 (controls) / 10 (cards). Elevation: borders, not shadows; one 1px shadow on the floating verdict only.
+- Motion: 120 ms ease-out for state changes; verdict badge "settles" (opacity + 4px translate); all motion disabled under `prefers-reduced-motion`.
+
+**Components.** Top bar (environment pill TESTNET + LIVE DATA, data-freshness stamp, kill switch, theme, language); market strip; sticky journey stepper (7 steps); Health-Contract label (grade letter, stats, drift meter, 3×3 regime heat map with "you are here"); alert form with segmented controls; Trust Ladder segmented control; judge controls (volatility slider, scenario chips, chaos button); verdict badge (original → approved); seven-check list; receipt with language toggle and "model-written / rule-based" provenance tag; Ask Sentinel; order panel with explicit error-to-action mapping; VaR gauge; cohort sliders + survival chart; replay equity chart + "Saved you" counter; Risk Radar; activity log table; skeleton, empty, error, offline and stale states; risk disclaimer footer.
+
+**Information hierarchy for a decision.** Verdict first (large badge, size before → after), then the one-line reason, then the seven checks with numbers, then the narrative and follow-up questions. Advanced numbers live behind disclosure.
+
+**Accessibility.** WCAG AA contrast; never colour alone (glyph ✓ ! ✕ ◆ + word); visible focus rings; all controls keyboard-reachable; `aria-live` on the verdict; glossary terms are focusable with plain-language tooltips; responsive from 360 px to wide desktop.
