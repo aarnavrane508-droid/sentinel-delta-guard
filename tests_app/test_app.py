@@ -378,3 +378,23 @@ def test_journal_keeps_real_trades_after_many_previews(tmp_path):
     sent = [e for e in j["entries"] if e["status"] == "sent"]
     assert len(sent) == 1 and sent[0]["legs"][0]["delta_order_id"] == fake.orders[0]["id"]
     assert all(e["status"] != "not sent" or e["source"] != "web" for e in j["entries"])
+
+
+def test_everything_but_the_account_works_on_a_non_whitelisted_network(tmp_path):
+    """On a new Wi-Fi Delta rejects the key (IP not whitelisted). Market data needs no key, so the whole app must keep
+    working; account features must degrade cleanly and tell the user which IP to whitelist."""
+    c, fake, _ = make_client(tmp_path, fake=FakeDelta(reject_code="ip_not_whitelisted_for_api_key"))
+    acc = c.get("/api/v1/status").json()["account_access"]
+    assert acc["ok"] is False and acc["client_ip"] == "203.0.113.7" and "whitelist" in acc["message"]
+    for path in ("/api/v1/market/BTCUSD", "/api/v1/quote/BTCUSD", "/api/v1/tickers", "/api/v1/beta/scanner", "/api/v1/bench",
+                 "/api/v1/watch/nights/BTCUSD", "/api/v1/journal", "/api/v1/orders/open", "/api/v1/trades", "/api/v1/account"):
+        assert c.get(path).status_code == 200, path
+    assert c.get("/api/v1/account").json()["client_ip"] == "203.0.113.7"
+    assert c.post("/api/v1/contract", json={}).status_code == 200
+    d = c.post("/api/v1/check", json={"size": 1, "leverage": 2}).json()
+    assert d["action"] in ("ALLOW", "RESIZE", "BLOCK") and not d["fail_closed"]          # decisions still run on live data
+    assert c.post("/api/v1/value", json={"n_users": 100}).status_code == 200
+    r = c.post("/api/v1/execute", json={"decision_id": d["decision_id"]})
+    assert r.status_code in (409, 502) and fake.orders == []                              # orders clearly refused, nothing sent
+    w = c.post("/api/v1/watch/tick")
+    assert w.status_code == 400 and "203.0.113.7" in w.json()["error"]["message"]

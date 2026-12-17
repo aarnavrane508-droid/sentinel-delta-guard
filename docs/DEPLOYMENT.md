@@ -5,7 +5,18 @@
 ## Why hosting needs care
 Delta trading keys work only from **whitelisted Indian IP addresses**. The host must have a **static Indian IP**, and that IP must be added to the Delta key's whitelist. Free PaaS hosts (Render, Railway, Fly free tier) have shared or changing non-Indian IPs and will not work for orders.
 
-## Option 1 (recommended): static-IP VPS in India
+## Works on any network (built in)
+Market data (prices, order book, candles, all tickers, the live trade stream) uses Delta's **public** API with no key, so it works from any Wi-Fi or server region. Only account features (wallet, positions, orders, hedges, Night Watch live) need the key and therefore a whitelisted IP. On a non-whitelisted network Sentinel keeps everything else running and shows a banner with **the exact IP Delta sees** (`GET /api/v1/status` → `account_access.client_ip`): add it on demo.delta.exchange → API Keys → Edit, and the account works within a minute. Delta allows several IPs per key, so you can whitelist your home, hotspot and campus IPs together.
+
+## Option 1 (recommended): static-IP VPS in India: one command
+1. AWS Lightsail → Create instance → region **Mumbai (ap-south-1)** → Linux/Ubuntu 24.04 → the $5–7/month plan.
+2. Networking → **Create static IP** → attach it to the instance.
+3. Add that static IP to your Delta key's whitelist (demo.delta.exchange → API Keys → Edit).
+4. Make the GitHub repo public (or clone with a token), open the instance's browser SSH, and run:
+   `curl -fsSL https://raw.githubusercontent.com/aarnavrane508-droid/sentinel-delta-guard/main/deploy/setup_server.sh -o setup.sh && bash setup.sh`
+   It installs Docker, asks for the Delta key on the server (never shown), starts Sentinel with auto-restart, starts a Cloudflare tunnel as a service, and prints the **public link**, the **server IP** and whether the Delta account is connected. Re-run it to update.
+
+### Manual steps (reference)
 1. Create a small VM in Mumbai or Bangalore (e.g. AWS Lightsail Mumbai, or DigitalOcean BLR1; 1 vCPU / 1–2 GB RAM is enough) and attach a **static IP**.
 2. Add that static IP to the Delta key's IP whitelist (demo.delta.exchange → API keys).
 3. Install Docker. Copy `.env` to the server over SSH (never commit it), with `chmod 600 .env`. Set:

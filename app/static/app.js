@@ -171,7 +171,10 @@ async function loadStatus() {
       sel.value = state.strategy; state.strategiesLoaded = true;
       renderTemplate();
     }
+    const acc = s.account_access || { ok: true };
+    state.accountOk = acc.ok;
     if (!s.ready && s.warm_error) setBanner("Could not load Delta history: " + s.warm_error + ". Decisions fail closed until data is available.");
+    else if (!acc.ok && acc.code === "ip_not_whitelisted_for_api_key") setBanner(acc.message, "warn");
     else if (kill) setBanner("Kill switch is ON: every new order is blocked. Reduce-only hedges are still allowed.", "warn");
     else setBanner(null);
     return s;
@@ -1311,8 +1314,10 @@ const previewTicket = debounce(async () => {
     if (d.action === "BLOCK") { btn.textContent = "Blocked by Sentinel"; btn.disabled = true; }
     else {
       btn.textContent = `${verb} ${d.approved.size} ${b.symbol} · ${type}` + (d.approved.size < b.size ? ` (asked ${b.size})` : "");
-      btn.disabled = !(state.status && state.status.api_key_configured);
-      if (btn.disabled) btn.textContent += " (no API key)";
+      const noKey = !(state.status && state.status.api_key_configured), blocked = state.accountOk === false;
+      btn.disabled = noKey || blocked;
+      if (noKey) btn.textContent += " (no API key)";
+      else if (blocked) btn.textContent += " (network not whitelisted)";
     }
   } catch (e) { if (seq === tSeq) box.innerHTML = errBox(e, "Check failed"); }
 }, 350);

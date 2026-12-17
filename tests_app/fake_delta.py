@@ -80,7 +80,8 @@ class FakeDelta:
         if not hmac.compare_digest(want, sig):
             return httpx.Response(401, json={"success": False, "error": {"code": "Signature Mismatch"}})
         if self.reject_code:
-            return httpx.Response(401, json={"success": False, "error": {"code": self.reject_code}})
+            return httpx.Response(401, json={"success": False, "error": {"code": self.reject_code,
+                                                                          "context": {"client_ip": "203.0.113.7"}}})
         if p == "/v2/orders/bracket" and req.method == "POST":
             o = json.loads(body)
             sym = "BTCUSD" if o["product_id"] == 84 else "ETHUSD"

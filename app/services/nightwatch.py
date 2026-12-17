@@ -97,6 +97,9 @@ class NightWatch:
         cfg, lim = self.config(), self.limits()
         if not svc.s.has_keys:
             raise ValueError("No Delta API key configured; Night Watch needs your account positions.")
+        acc = svc.account_access(max_age=15.0)
+        if not acc["ok"]:
+            raise ValueError(acc["message"])
         positions = {p.symbol: p for p in svc.accounts.positions(svc.s.default_account_id) if p.symbol in SYMBOLS}
         out: dict[str, Any] = {}
         now = time.time()

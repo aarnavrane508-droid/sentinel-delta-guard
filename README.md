@@ -9,7 +9,7 @@
 <p align="center">It checks every order before it reaches the exchange, and guards your open positions after.</p>
 
 <p align="center">
-  <b>Live demo:</b> <a href="https://automobiles-cnet-reserved-nominated.trycloudflare.com">automobiles-cnet-reserved-nominated.trycloudflare.com</a> ·
+  <b>Live demo:</b> <a href="https://hostels-durham-agreement-address.trycloudflare.com">hostels-durham-agreement-address.trycloudflare.com</a> ·
   <b>Team SuperOX</b> (TM-5C50B34F38E) · Delta Exchange × Techfest IIT Bombay · <b>Trading Bot + Algo Builder</b>
 </p>
 
@@ -80,7 +80,7 @@ python -m uvicorn app.main:app --port 8000        # open http://127.0.0.1:8000
 Without a key, everything except order sending runs on live Delta market data. Tests: `python -m pytest`. Docker: `docker compose up --build`. Public link: `cloudflared tunnel --protocol http2 --url http://127.0.0.1:8000` (see [DEPLOYMENT.md](docs/DEPLOYMENT.md)).
 
 ## Honest limits
-- Orders go to Delta **testnet**, and a trading key works only from a **whitelisted Indian IP**, so the demo runs on the team laptop behind a Cloudflare Tunnel.
+- Orders go to Delta **testnet**, and a trading key works only from a **whitelisted Indian IP**. Market data needs no key, so the app works from any network; on a non-whitelisted one the account panels say which IP to whitelist. For a fixed IP, `deploy/setup_server.sh` sets Sentinel up on a Mumbai server in one command.
 - The value model's user behaviour is **simulated** and labelled as such. The price history and the engine are real.
 - Night Watch replays approximate liquidation as isolated margin. In live use, it reads Delta's own liquidation price.
 - The app has no login yet: anyone with the link can place testnet orders.

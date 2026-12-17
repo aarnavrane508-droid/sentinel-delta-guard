@@ -131,6 +131,36 @@ class SentinelService:
         return self.controls()
 
     # ------------------------------------------------------------------ market / status
+    _access_cache: tuple[float, dict[str, Any]] | None = None
+
+    def account_access(self, max_age: float = 60.0) -> dict[str, Any]:
+        """Can this server reach the trading account right now? Delta accepts a trading key only from
+        whitelisted IPs, so on a new network the account calls fail while all market data still works.
+        Returns the IP Delta sees, so the user can whitelist it in a minute. Cached for ``max_age`` s."""
+        hit = self._access_cache
+        if hit and time.time() - hit[0] < max_age:
+            return hit[1]
+        if not self.s.has_keys:
+            res: dict[str, Any] = {"ok": False, "code": "no_api_key", "client_ip": None,
+                                   "message": "No Delta API key on this server: market data and every analysis work; "
+                                              "account features and orders are off."}
+        else:
+            try:
+                self.http.wallet()
+                res = {"ok": True, "code": None, "client_ip": None, "message": "Trading account connected."}
+            except DeltaError as e:
+                ctx = ((e.payload or {}).get("error") or {}).get("context") if isinstance(e.payload, dict) else None
+                ip = (ctx or {}).get("client_ip") if isinstance(ctx, dict) else None
+                if e.code == "ip_not_whitelisted_for_api_key":
+                    msg = (f"This network's IP ({ip or 'unknown'}) is not on your Delta key's whitelist. Market data, charts, "
+                           "checks, replays and the scanner keep working; to use the account and send orders, add this IP on "
+                           "demo.delta.exchange → API Keys → Edit → IP whitelist (or move the server to a fixed Indian IP).")
+                else:
+                    msg = e.friendly
+                res = {"ok": False, "code": e.code, "client_ip": ip, "message": msg}
+        self._access_cache = (time.time(), res)
+        return res
+
     def status(self) -> dict[str, Any]:
         fresh = {s: round(time.time() - t, 1) for s, t in self.market.last_snapshot.items()}
         return {**self.s.public_view(), "ready": self.ready, "warm_error": self.warm_error,
@@ -138,7 +168,8 @@ class SentinelService:
                 "config_version": self.cfg.fingerprint, "controls": self.controls(),
                 "data_age_s": fresh, "candle_source": self.candles.source,
                 "breakers": {k: b.state for k, b in self.http.breakers.items()},
-                "webhook_path_hint": "/webhook/<WEBHOOK_TOKEN>", "metrics": self.metrics.snapshot()}
+                "webhook_path_hint": "/webhook/<WEBHOOK_TOKEN>", "metrics": self.metrics.snapshot(),
+                "account_access": self.account_access()}
 
     def tickers(self) -> dict[str, Any]:
         """Live marks for every Delta India perpetual, largest 24h volume first (real data, ~5 s fresh)."""
@@ -542,7 +573,7 @@ class SentinelService:
                 "take_profit": (br.get("take_profit_order") or {}).get("stop_price")}
 
     def open_orders(self) -> list[dict[str, Any]]:
-        if not self.s.has_keys:
+        if not self.s.has_keys or not self.account_access(max_age=15.0)["ok"]:
             return []
         from ..adapters.delta_adapters import _order_view
         return [_order_view(o) for o in self.http.open_orders(list(SYMBOLS))]
@@ -560,6 +591,9 @@ class SentinelService:
         """Orders and fills straight from Delta: the same ids the Delta portal shows."""
         if not self.s.has_keys:
             return {"orders": [], "fills": [], "api_key_configured": False}
+        acc = self.account_access(max_age=15.0)
+        if not acc["ok"]:
+            return {"orders": [], "fills": [], "api_key_configured": True, "error": acc["message"], "client_ip": acc["client_ip"]}
         from ..adapters.delta_adapters import _order_view
         orders = [_order_view(o) for o in self.http.order_history(list(SYMBOLS))]
         fills = [{k: f.get(k) for k in ("id", "order_id", "side", "size", "price", "role", "commission", "created_at",
@@ -569,6 +603,10 @@ class SentinelService:
 
     # ------------------------------------------------------------------ account / protect / hedge
     def account(self) -> dict[str, Any]:
+        acc = self.account_access(max_age=15.0)
+        if self.s.has_keys and not acc["ok"]:
+            return {"api_key_configured": True, "positions": [], "equity_usd": None, "env": self.s.delta_env,
+                    "error": acc["message"], "error_code": acc["code"], "client_ip": acc["client_ip"]}
         if not self.s.has_keys:
             return {"api_key_configured": False, "positions": [], "equity_usd": None, "env": self.s.delta_env}
         try:
