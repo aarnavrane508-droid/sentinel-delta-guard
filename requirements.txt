@@ -5,5 +5,5 @@ httpx>=0.27
 pydantic>=2.6
 pandas>=2.1
 numpy>=1.26
-# Optional: model-written explanations (falls back to rule-based text without it)
+# Optional: model-written explanations (falls back to rule-based text without it)ron
 anthropic>=0.40
