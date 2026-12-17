@@ -133,7 +133,7 @@ async function loadTicker() {
     track.innerHTML = html + html.replace(/class="ticker-item"/g, 'class="ticker-item" aria-hidden="true"');
     track.dataset.built = "1";
     $$(".ticker-item", track).forEach((el) => { (tickerEls[el.dataset.s] = tickerEls[el.dataset.s] || []).push(el); });
-    requestAnimationFrame(() => track.style.setProperty("--tick-dur", Math.max(60, track.scrollWidth / 2 / 42) + "s"));
+    requestAnimationFrame(() => track.style.setProperty("--tick-dur", Math.max(60, track.scrollWidth / 2 / 20) + "s"));
     $(".ticker").setAttribute("aria-label", `Live prices of ${d.count} Delta India perpetuals, updated every 5 seconds`);
     renderMovers(d.tickers); state.tickersData = d.tickers;
     return;
@@ -240,7 +240,12 @@ function makeMainChart() {
     timeScale: { borderVisible: false, timeVisible: false, rightOffset: 4, barSpacing: 7,
       tickMarkFormatter: (t) => { const d = new Date(t * 1000); return d.getUTCHours() === 0 ? d.toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" }) : ""; } },
     crosshair: { mode: 0, vertLine: { color: c.grid, labelBackgroundColor: "#2C2C2E" }, horzLine: { color: c.grid, labelBackgroundColor: "#2C2C2E" } },
-    handleScroll: { mouseWheel: false, pressedMouseMove: true }, handleScale: { mouseWheel: false, pinch: true } });
+    // Trading-platform controls: wheel / pinch zooms around the cursor, drag pans, drag an axis to stretch it,
+    // double-click an axis to reset. Page scroll still works outside the chart.
+    handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: { time: true, price: true }, axisDoubleClickReset: { time: true, price: true } },
+    kineticScroll: { mouse: false, touch: true } });
+  el.addEventListener("dblclick", () => { chart.timeScale().fitContent(); chart.priceScale("right").applyOptions({ autoScale: true }); });
   let lastW = el.clientWidth;
   new ResizeObserver(() => {
     const w = el.clientWidth;

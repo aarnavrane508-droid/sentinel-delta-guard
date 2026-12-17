@@ -645,3 +645,4 @@ body.is-landing main { padding: 0; max-width: none; }
 #tOverride .btn.link, #orderOverride .btn.link { text-align: left; display: block; }
 /* Trade view: the order desk comes first, the live price + chart below it */
 body[data-view="trade"] main > #trade { order: -1; }
+.chart-hint { font-size: 12px; color: var(--faint); } @media (max-width: 760px) { .chart-hint { display: none; } }
