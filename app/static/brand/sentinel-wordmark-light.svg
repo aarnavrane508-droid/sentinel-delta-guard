@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="20 4 1554 376" fill="none" role="img" aria-label="Sentinel">
+  <g stroke="#F5F5F7" stroke-width="35" stroke-linejoin="miter" stroke-linecap="butt">
+    <path d="M327 88V40H55V167H327V262L190 348L55 262V231"/>
+    <path d="M415 167H558V87H415V228L463 262H558"/>
+    <path d="M639 280V87H733L782 118V280"/>
+    <path d="M872 22V228L920 262H960M839 87H950"/>
+    <path d="M1011 22V57M1011 89V280"/>
+    <path d="M1094 280V87H1188L1237 118V280"/>
+    <path d="M1317 167H1460V87H1317V228L1365 262H1460"/>
+    <path d="M1538 22V280"/>
+  </g>
+</svg>

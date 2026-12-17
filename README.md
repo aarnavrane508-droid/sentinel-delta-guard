@@ -1,7 +1,7 @@
 <p>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="app/static/brand/sentinel-mark-light.svg">
-    <img src="app/static/brand/sentinel-mark-guard.svg" alt="Sentinel logo" width="56">
+    <source media="(prefers-color-scheme: dark)" srcset="app/static/brand/sentinel-wordmark-light.svg">
+    <img src="app/static/brand/sentinel-wordmark.svg" alt="Sentinel" width="320">
   </picture>
 </p>
 

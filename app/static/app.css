@@ -708,3 +708,14 @@ table.log th.r, table.log td.r { text-align: right; }
 }
 .nw-replay-form { grid-template-columns: 2.2fr auto repeat(4, minmax(0, 1fr)); }
 .l-title { font-size: clamp(64px, 9vw, 150px); }
+/* ── wordmark ─────────────────────────────────────────────────────────────── */
+.logo .wordmark-svg { height: 20px; width: auto; color: var(--text); display: block; }
+.l-title { line-height: 0; margin-bottom: 6px; }
+.l-word { width: min(760px, 86vw); height: auto; color: var(--text); display: block; overflow: visible; }
+.l-word .draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: drawIn 1.4s var(--spring) forwards; }
+.l-word path:nth-child(2) { animation-delay: .12s; } .l-word path:nth-child(3) { animation-delay: .2s; }
+.l-word path:nth-child(4) { animation-delay: .28s; } .l-word path:nth-child(5) { animation-delay: .36s; }
+.l-word path:nth-child(6) { animation-delay: .44s; } .l-word path:nth-child(7) { animation-delay: .52s; }
+.l-word path:nth-child(8) { animation-delay: .6s; }
+@media (prefers-reduced-motion: reduce) { .l-word .draw { stroke-dashoffset: 0; } }
+.logo .wordmark-svg { height: 23px; }
