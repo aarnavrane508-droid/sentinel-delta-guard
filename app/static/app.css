@@ -707,3 +707,4 @@ table.log th.r, table.log td.r { text-align: right; }
   .l-features { grid-template-columns: minmax(0, 1fr); } .l-features .hide-sm { display: none; }
 }
 .nw-replay-form { grid-template-columns: 2.2fr auto repeat(4, minmax(0, 1fr)); }
+.l-title { font-size: clamp(64px, 9vw, 150px); }
