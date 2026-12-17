@@ -241,7 +241,14 @@ function makeMainChart() {
       tickMarkFormatter: (t) => { const d = new Date(t * 1000); return d.getUTCHours() === 0 ? d.toLocaleDateString([], { month: "short", day: "numeric", timeZone: "UTC" }) : ""; } },
     crosshair: { mode: 0, vertLine: { color: c.grid, labelBackgroundColor: "#2C2C2E" }, horzLine: { color: c.grid, labelBackgroundColor: "#2C2C2E" } },
     handleScroll: { mouseWheel: false, pressedMouseMove: true }, handleScale: { mouseWheel: false, pinch: true } });
-  new ResizeObserver(() => chart.applyOptions({ width: el.clientWidth })).observe(el);
+  let lastW = el.clientWidth;
+  new ResizeObserver(() => {
+    const w = el.clientWidth;
+    chart.applyOptions({ width: w });
+    // Built while hidden (e.g. behind the landing page) at width 0: re-fit the bars once it is visible.
+    if (lastW < 50 && w >= 50) chart.timeScale().fitContent();
+    lastW = w;
+  }).observe(el);
   return chart;
 }
 function setSeries() {
