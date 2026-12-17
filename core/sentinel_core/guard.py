@@ -30,6 +30,7 @@ class OrderIntent:
     equity_override: float | None = None
     risk_pct: float | None = None
     max_slippage_bps: float | None = None
+    open_position: int | None = None        # signed live position on this instrument, if known
 
 
 @dataclass
@@ -67,7 +68,8 @@ class PreTradeGuard:
             equity_usd=intent.equity_override if intent.equity_override is not None else base.equity_usd,
             risk_pct=intent.risk_pct if intent.risk_pct is not None else base.risk_pct,
             max_slippage_bps=intent.max_slippage_bps if intent.max_slippage_bps is not None else base.max_slippage_bps,
-            recent_alert_ids=seen, open_position_contracts=base.open_position_contracts,
+            recent_alert_ids=seen,
+            open_position_contracts=intent.open_position if intent.open_position is not None else base.open_position_contracts,
         )
         d = decide(a, snap, track, acct, self.config, intent.mode, kill_switch)
         inputs = {"alert": to_dict(a), "market": to_dict(snap), "account": to_dict(acct) | {"recent_alert_ids": len(seen)},

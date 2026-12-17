@@ -18,7 +18,9 @@ from .guard import GuardVerdict, OrderExecutor, OrderIntent, PreTradeGuard
 from .protect import assess_position
 from .reasons import REASONS
 from .replay import guard_multipliers, replay
-from .safety import ApprovedOrder, InvariantViolation, approve_entry, approve_hedge, assert_sendable
+from .safety import (
+    ApprovedOrder, InvariantViolation, approve_close, approve_entry, approve_hedge, approve_legs, assert_sendable,
+)
 from .strategies import STRATEGIES
 from .types import (
     AccountState, Action, Alert, BookLevel, CheckResult, Decision, GuardMode, MarketSnapshot, OrderBook, OrderLeg,
@@ -32,6 +34,6 @@ __all__ = [
     "CheckResult", "ConfigError", "ContractBundle", "Decision", "GuardMode", "GuardVerdict", "InvariantViolation",
     "MarketSnapshot", "OrderBook", "OrderExecutor", "OrderIntent", "OrderLeg", "Position", "PreTradeGuard",
     "ProtectionPlan", "RegimeState", "SentinelConfig", "StrategyContract", "TrackRecord", "TradeRecord",
-    "approve_entry", "approve_hedge", "assert_sendable", "assess_position", "blocked", "build_contract", "decide",
+    "approve_close", "approve_entry", "approve_hedge", "approve_legs", "assert_sendable", "assess_position", "blocked", "build_contract", "decide",
     "decision_id_for", "intent_id_for", "guard_multipliers", "receipt", "replay", "to_dict", "__version__",
 ]

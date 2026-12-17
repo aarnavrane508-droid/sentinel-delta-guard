@@ -194,7 +194,8 @@ class DeltaOrderGateway:
         if order.kind == "entry":
             lev = self.http.set_leverage(order.symbol, order.leverage)
             steps.append({"step": "set_leverage", "leverage": order.leverage, "result": lev})
-        res = self.http.place_order(order.symbol, order.side, order.size, order.reduce_only, order.client_order_id)
+        res = self.http.place_order(order.symbol, order.side, order.size, order.reduce_only, order.client_order_id,
+                                    order.order_type, order.limit_price, order.stop_loss, order.take_profit)
         steps.append({"step": "place_order", "result": _order_view(res)})
         return {"status": res.get("state", "submitted"), "order": _order_view(res), "steps": steps,
                 "client_order_id": order.client_order_id, "env": self.http.trade_url}
@@ -206,5 +207,6 @@ class DeltaOrderGateway:
 
 def _order_view(o: dict[str, Any]) -> dict[str, Any]:
     keys = ("id", "client_order_id", "state", "side", "size", "unfilled_size", "average_fill_price", "reduce_only",
-            "product_symbol", "order_type", "created_at")
+            "product_symbol", "order_type", "limit_price", "created_at", "bracket_stop_loss_price",
+            "bracket_take_profit_price", "stop_order_type", "stop_price")
     return {k: o.get(k) for k in keys if k in o}

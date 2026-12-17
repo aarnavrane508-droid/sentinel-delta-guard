@@ -66,20 +66,34 @@ def check_drift(track: TrackRecord, cfg: SentinelConfig) -> CheckResult:
 
 
 def check_risk_budget(alert: Alert, m: MarketSnapshot, acct: AccountState, cfg: SentinelConfig) -> CheckResult:
+    """Loss at the stop must fit equity x risk%. The stop is the trader's stop-loss if given, else
+    2 x today's daily sigma. An existing same-side position uses up budget first (no silent stacking)."""
     sig_d = m.regime.vol_daily if m.regime.vol_daily == m.regime.vol_daily else 0.03
-    stop = cfg.stop_sigmas * sig_d
+    ref = alert.limit_price or m.price
+    if alert.stop_loss:
+        stop = max(abs(ref - alert.stop_loss) / ref, 0.001)
+        stop_txt = f"your stop-loss at {alert.stop_loss:,.1f} ({stop * 100:.2f}% away)"
+    else:
+        stop = cfg.stop_sigmas * sig_d
+        stop_txt = f"a normal bad day ({cfg.stop_sigmas:g} × today's daily volatility of {sig_d * 100:.2f}%)"
     per_contract = m.contract_value * m.price
     max_loss = acct.equity_usd * acct.risk_pct / 100
-    loss = alert.size * per_contract * stop
-    cap = int(max_loss // (per_contract * stop)) if stop > 0 and per_contract > 0 else alert.size
+    side_sign = 1 if alert.side == "buy" else -1
+    existing = max(0, acct.open_position_contracts * side_sign)
+    loss = (alert.size + existing) * per_contract * stop
+    total_cap = int(max_loss // (per_contract * stop)) if stop > 0 and per_contract > 0 else alert.size
+    cap = max(0, total_cap - existing)
     ok = alert.size <= cap
+    code = "RISK_BUDGET_OK" if ok else ("POSITION_STACKING" if existing and alert.size <= total_cap else "RISK_BUDGET_EXCEEDED")
+    stack_txt = f" including the {existing} contracts you already hold on this side" if existing else ""
     return CheckResult(
-        "risk", "Account risk budget", "pass" if ok else "warn", "RISK_BUDGET_OK" if ok else "RISK_BUDGET_EXCEEDED",
-        f"${loss:,.2f} at a {stop * 100:.2f}% adverse move",
+        "risk", "Account risk budget", "pass" if ok else "warn", code,
+        f"${loss:,.2f} at {'your stop' if alert.stop_loss else f'a {stop * 100:.2f}% adverse move'}",
         f"≤ {acct.risk_pct:g}% of ${acct.equity_usd:,.0f} = ${max_loss:,.2f}",
         "" if ok else f"cap {cap} contracts",
-        f"A normal bad day ({cfg.stop_sigmas:g} × today's daily volatility of {sig_d * 100:.2f}%) would cost ${loss:,.2f}.",
-        {"loss_at_stop": loss, "stop_pct": stop, "max_loss": max_loss, "cap": cap, "sigma_daily": sig_d},
+        f"If price hits {stop_txt}, this order{stack_txt} would lose ${loss:,.2f}.",
+        {"loss_at_stop": loss, "stop_pct": stop, "max_loss": max_loss, "cap": cap, "sigma_daily": sig_d,
+         "existing_same_side": existing, "uses_stop_loss": bool(alert.stop_loss)},
         cap=cap,
     )
 

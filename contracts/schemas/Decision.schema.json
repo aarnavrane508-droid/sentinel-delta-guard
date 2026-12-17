@@ -87,6 +87,9 @@
         "decision_id": {
           "type": "string"
         },
+        "existing_position": {
+          "type": "integer"
+        },
         "fail_closed": {
           "type": "boolean"
         },
@@ -107,6 +110,9 @@
         },
         "receipt": {
           "type": "string"
+        },
+        "reduce_size": {
+          "type": "integer"
         },
         "regime": {
           "$ref": "#/$defs/RegimeState"

@@ -95,7 +95,8 @@ def create_app(service: SentinelService | None = None, warm: bool = True) -> Fas
     @app.exception_handler(Exception)
     async def _any(_: Request, e: Exception) -> JSONResponse:
         log.error(f"unhandled {type(e).__name__}: {redact(str(e))[:300]}")
-        return err(500, "INTERNAL", "Internal error. Sentinel fails closed: no order was sent.")
+        return err(500, "INTERNAL", "Internal error. Sentinel does not retry automatically: check open orders and "
+                                    "the activity log before acting again.")
 
     v1, hook = build_router(svc)
     app.include_router(v1)

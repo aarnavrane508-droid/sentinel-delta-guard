@@ -27,7 +27,19 @@ def _changes(d: Decision) -> tuple[str, str]:
     return size, lev
 
 
+def _reduce_note(d: Decision) -> str:
+    if not d.reduce_size:
+        return ""
+    held = "long" if d.existing_position > 0 else "short"
+    return (f" {d.reduce_size} of these contracts close your existing {abs(d.existing_position)}-contract {held} "
+            f"(reduce-only, always allowed).")
+
+
 def receipt_en(d: Decision) -> str:
+    return _receipt_en(d) + _reduce_note(d)
+
+
+def _receipt_en(d: Decision) -> str:
     side = "long" if d.requested.side == "buy" else "short"
     edge = _num(d, "regime", "edge")
     n = _num(d, "regime", "n_cell")
@@ -38,6 +50,9 @@ def receipt_en(d: Decision) -> str:
         prefix = f"[Observe mode: Sentinel would {d.computed_action}, original order passed through.] "
     if d.fail_closed:
         return f"Blocked (fail-closed). {d.checks[0].summary} No order was sent."
+    if d.reduce_size and d.approved.size == d.reduce_size:
+        return (f"Allowed as a position reduction: {d.reduce_size} contracts, sent reduce-only."
+                + (" New exposure is blocked." if d.approved.size < d.requested.size else ""))
     if d.action == "BLOCK":
         if d.binding_check.startswith("Duplicate"):
             c = next(c for c in d.checks if c.id == "hygiene")

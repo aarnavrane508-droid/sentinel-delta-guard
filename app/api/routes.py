@@ -10,7 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from ..services.sentinel import SentinelService, ServiceError
 from .schemas import (
-    ChaosIn, CheckIn, ContractIn, ControlsIn, ExecuteIn, ExplainIn, HedgeIn, ProtectIn, ReplayIn, StrategyKey, Symbol,
+    CancelIn, ChaosIn, CheckIn, ClosePositionIn, PositionBracketIn, SimulateWebhookIn, ContractIn, ControlsIn, ExecuteIn, ExplainIn, HedgeIn, ProtectIn, ReplayIn, StrategyKey, Symbol,
     ValueIn,
 )
 from .security import MAX_WEBHOOK_BYTES, RateLimiter, hmac_ok, token_ok
@@ -56,6 +56,33 @@ def build_router(svc: SentinelService) -> tuple[APIRouter, APIRouter]:
     @v1.get("/account")
     def account() -> dict[str, Any]:
         return svc.account()
+
+    @v1.get("/orders/open")
+    def open_orders() -> list[dict[str, Any]]:
+        return svc.open_orders()
+
+    @v1.post("/orders/cancel")
+    def cancel(body: CancelIn) -> dict[str, Any]:
+        return svc.cancel_order(body.symbol, body.order_id)
+
+    @v1.post("/position/close")
+    def close_position(body: ClosePositionIn) -> dict[str, Any]:
+        return svc.close_position(body.symbol)
+
+    @v1.post("/position/bracket")
+    def position_bracket(body: PositionBracketIn) -> dict[str, Any]:
+        return svc.protect_position(body.symbol, body.stop_loss, body.take_profit)
+
+    @v1.get("/trades")
+    def trades() -> dict[str, Any]:
+        return svc.trade_history()
+
+    @v1.post("/webhook/simulate")
+    def simulate_webhook(body: SimulateWebhookIn) -> dict[str, Any]:
+        """Runs the same handler as POST /webhook/{token}; `execute` sends approved orders to testnet."""
+        payload = body.model_dump(exclude={"execute"}, exclude_none=True)
+        payload["trigger_time"] = str(int(time.time()))
+        return svc.webhook(payload, force_execute=body.execute)
 
     @v1.post("/protect")
     def protect(body: ProtectIn) -> dict[str, Any]:

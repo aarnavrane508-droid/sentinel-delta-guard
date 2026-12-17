@@ -40,6 +40,11 @@ REASONS: dict[str, str] = {
     "MODE_OBSERVE": "Observe mode: Sentinel logged its verdict but the original order is passed through.",
     "MODE_RESIZE_ONLY": "Resize-only mode: a would-be block was downgraded to a minimum-size resize.",
     "MODE_OFF": "Guard is switched off for this webhook.",
+    # position awareness / order entry
+    "POSITION_REDUCE": "Part of this order closes an existing opposite position; that part is reduce-only and always allowed.",
+    "POSITION_STACKING": "You already hold a position on this side; it counts against the risk budget.",
+    "PRICE_FAT_FINGER": "Limit price is too far from the mark price.",
+    "BRACKET_INVALID": "Stop-loss / take-profit are on the wrong side of the entry price.",
     # protector
     "VAR_WITHIN_BUDGET": "One-day 95% VaR is within the risk budget.",
     "VAR_EXCEEDS_BUDGET": "One-day 95% VaR exceeds the risk budget; reduce-only hedge proposed.",

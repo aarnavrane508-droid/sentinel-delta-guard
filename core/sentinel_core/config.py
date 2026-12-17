@@ -64,6 +64,9 @@ class SentinelConfig:
     var_z: float = 1.65                    # one-sided 95%
     high_vol_tail_multiplier: float = 1.25 # fatten tails in the high-vol regime
 
+    # --- order entry
+    max_limit_deviation_pct: float = 10.0  # limit price further than this from mark = fat-finger, blocked
+
     # --- hard safety caps
     max_order_contracts: int = 5000
     max_leverage: int = 100
@@ -92,6 +95,7 @@ class SentinelConfig:
             ("ewma_lambda", 0.5 <= self.ewma_lambda < 1),
             ("var_z", 1 <= self.var_z <= 4),
             ("high_vol_tail_multiplier", 1 <= self.high_vol_tail_multiplier <= 3),
+            ("max_limit_deviation_pct", 0.5 <= self.max_limit_deviation_pct <= 50),
             ("max_order_contracts", 1 <= self.max_order_contracts <= 1_000_000),
             ("max_leverage", 1 <= self.max_leverage <= 200),
         ]

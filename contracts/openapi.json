@@ -1,6 +1,30 @@
 {
   "components": {
     "schemas": {
+      "CancelIn": {
+        "additionalProperties": false,
+        "properties": {
+          "order_id": {
+            "exclusiveMinimum": 0.0,
+            "title": "Order Id",
+            "type": "integer"
+          },
+          "symbol": {
+            "default": "BTCUSD",
+            "enum": [
+              "BTCUSD",
+              "ETHUSD"
+            ],
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id"
+        ],
+        "title": "CancelIn",
+        "type": "object"
+      },
       "ChaosIn": {
         "additionalProperties": false,
         "properties": {
@@ -51,6 +75,19 @@
             "title": "Leverage",
             "type": "integer"
           },
+          "limit_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Price"
+          },
           "max_slippage_bps": {
             "default": 10,
             "exclusiveMinimum": 0.0,
@@ -67,6 +104,15 @@
               "full"
             ],
             "title": "Mode",
+            "type": "string"
+          },
+          "order_type": {
+            "default": "market_order",
+            "enum": [
+              "market_order",
+              "limit_order"
+            ],
+            "title": "Order Type",
             "type": "string"
           },
           "risk_pct": {
@@ -98,6 +144,19 @@
             "title": "Size",
             "type": "integer"
           },
+          "stop_loss": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Loss"
+          },
           "strategy": {
             "default": "ema_21_55",
             "enum": [
@@ -118,6 +177,19 @@
             "title": "Symbol",
             "type": "string"
           },
+          "take_profit": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Profit"
+          },
           "vol_multiplier": {
             "default": 1.0,
             "maximum": 5.0,
@@ -127,6 +199,22 @@
           }
         },
         "title": "CheckIn",
+        "type": "object"
+      },
+      "ClosePositionIn": {
+        "additionalProperties": false,
+        "properties": {
+          "symbol": {
+            "default": "BTCUSD",
+            "enum": [
+              "BTCUSD",
+              "ETHUSD"
+            ],
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "title": "ClosePositionIn",
         "type": "object"
       },
       "ContractIn": {
@@ -274,6 +362,46 @@
         "title": "HedgeIn",
         "type": "object"
       },
+      "PositionBracketIn": {
+        "additionalProperties": false,
+        "properties": {
+          "stop_loss": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Loss"
+          },
+          "symbol": {
+            "default": "BTCUSD",
+            "enum": [
+              "BTCUSD",
+              "ETHUSD"
+            ],
+            "title": "Symbol",
+            "type": "string"
+          },
+          "take_profit": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Profit"
+          }
+        },
+        "title": "PositionBracketIn",
+        "type": "object"
+      },
       "ProtectIn": {
         "additionalProperties": false,
         "properties": {
@@ -385,6 +513,134 @@
           }
         },
         "title": "ReplayIn",
+        "type": "object"
+      },
+      "SimulateWebhookIn": {
+        "additionalProperties": false,
+        "description": "A TradingView alert body, sent through the exact webhook handler (no token needed from the UI).",
+        "properties": {
+          "equity_usd": {
+            "default": 1000,
+            "exclusiveMinimum": 0.0,
+            "title": "Equity Usd",
+            "type": "number"
+          },
+          "execute": {
+            "default": false,
+            "title": "Execute",
+            "type": "boolean"
+          },
+          "leverage": {
+            "default": 5,
+            "maximum": 200.0,
+            "minimum": 1.0,
+            "title": "Leverage",
+            "type": "integer"
+          },
+          "limit_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Price"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "off",
+                  "observe",
+                  "resize_only",
+                  "full"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "order_type": {
+            "default": "market",
+            "enum": [
+              "market",
+              "limit"
+            ],
+            "title": "Order Type",
+            "type": "string"
+          },
+          "qty": {
+            "default": 1,
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Qty",
+            "type": "integer"
+          },
+          "risk_pct": {
+            "default": 1,
+            "exclusiveMinimum": 0.0,
+            "maximum": 100.0,
+            "title": "Risk Pct",
+            "type": "number"
+          },
+          "side": {
+            "default": "buy",
+            "enum": [
+              "buy",
+              "sell"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "stop_loss": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stop Loss"
+          },
+          "strategy": {
+            "default": "ema_21_55",
+            "enum": [
+              "ema_21_55",
+              "ema_50_200",
+              "donchian_48",
+              "supertrend_10_3"
+            ],
+            "title": "Strategy",
+            "type": "string"
+          },
+          "symbol": {
+            "default": "BTCUSD.P",
+            "maxLength": 20,
+            "title": "Symbol",
+            "type": "string"
+          },
+          "take_profit": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Take Profit"
+          }
+        },
+        "title": "SimulateWebhookIn",
         "type": "object"
       },
       "ValidationError": {
@@ -1048,6 +1304,161 @@
         ]
       }
     },
+    "/api/v1/orders/cancel": {
+      "post": {
+        "operationId": "cancel_api_v1_orders_cancel_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Cancel Api V1 Orders Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/orders/open": {
+      "get": {
+        "operationId": "open_orders_api_v1_orders_open_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Open Orders Api V1 Orders Open Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Open Orders",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/position/bracket": {
+      "post": {
+        "operationId": "position_bracket_api_v1_position_bracket_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PositionBracketIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Position Bracket Api V1 Position Bracket Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Position Bracket",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/position/close": {
+      "post": {
+        "operationId": "close_position_api_v1_position_close_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosePositionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Close Position Api V1 Position Close Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Close Position",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
     "/api/v1/protect": {
       "post": {
         "operationId": "protect_api_v1_protect_post",
@@ -1275,6 +1686,29 @@
         ]
       }
     },
+    "/api/v1/trades": {
+      "get": {
+        "operationId": "trades_api_v1_trades_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Trades Api V1 Trades Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Trades",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
     "/api/v1/value": {
       "post": {
         "operationId": "value_api_v1_value_post",
@@ -1313,6 +1747,50 @@
           }
         },
         "summary": "Value",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/webhook/simulate": {
+      "post": {
+        "description": "Runs the same handler as POST /webhook/{token}; `execute` sends approved orders to testnet.",
+        "operationId": "simulate_webhook_api_v1_webhook_simulate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateWebhookIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Simulate Webhook Api V1 Webhook Simulate Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Simulate Webhook",
         "tags": [
           "sentinel v1"
         ]

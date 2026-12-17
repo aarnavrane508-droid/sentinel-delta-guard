@@ -34,6 +34,10 @@ class CheckIn(Strict):
     scenario: str = Field("live", max_length=40)
     alert_id: str | None = Field(None, max_length=64, pattern=r"^[A-Za-z0-9_.:\-]+$")
     alert_age_s: float = Field(0, ge=0, le=86_400)
+    order_type: Literal["market_order", "limit_order"] = "market_order"
+    limit_price: float | None = Field(None, gt=0, le=10_000_000)
+    stop_loss: float | None = Field(None, gt=0, le=10_000_000)
+    take_profit: float | None = Field(None, gt=0, le=10_000_000)
 
 
 class ExecuteIn(Strict):
@@ -86,3 +90,35 @@ class ControlsIn(Strict):
 
 class ChaosIn(Strict):
     scenario: str = Field("live", max_length=40)
+
+
+class ClosePositionIn(Strict):
+    symbol: Symbol = "BTCUSD"
+
+
+class CancelIn(Strict):
+    symbol: Symbol = "BTCUSD"
+    order_id: int = Field(..., gt=0)
+
+
+class SimulateWebhookIn(Strict):
+    """A TradingView alert body, sent through the exact webhook handler (no token needed from the UI)."""
+    symbol: str = Field("BTCUSD.P", max_length=20)
+    side: Literal["buy", "sell"] = "buy"
+    qty: int = Field(1, ge=1, le=100_000)
+    strategy: StrategyKey = "ema_21_55"
+    leverage: int = Field(5, ge=1, le=200)
+    order_type: Literal["market", "limit"] = "market"
+    limit_price: float | None = Field(None, gt=0)
+    stop_loss: float | None = Field(None, gt=0)
+    take_profit: float | None = Field(None, gt=0)
+    equity_usd: float = Field(1000, gt=0)
+    risk_pct: float = Field(1, gt=0, le=100)
+    mode: Mode | None = None
+    execute: bool = False
+
+
+class PositionBracketIn(Strict):
+    symbol: Symbol = "BTCUSD"
+    stop_loss: float | None = Field(None, gt=0)
+    take_profit: float | None = Field(None, gt=0)

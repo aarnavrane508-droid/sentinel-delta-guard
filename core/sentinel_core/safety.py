@@ -25,7 +25,11 @@ class ApprovedOrder:
     leverage: int
     reduce_only: bool
     requested_size: int     # the size the alert asked for (or the position size for hedges)
-    kind: str               # "entry" | "hedge"
+    kind: str               # "entry" | "reduce" | "hedge" | "close"
+    order_type: str = "market_order"
+    limit_price: float | None = None
+    stop_loss: float | None = None
+    take_profit: float | None = None
 
     @property
     def client_order_id(self) -> str:
@@ -33,13 +37,50 @@ class ApprovedOrder:
         return ("s" + self.intent_id.replace("_", ""))[:32]
 
 
-def approve_entry(decision: Decision, max_contracts: int) -> ApprovedOrder:
+def approve_legs(decision: Decision, max_contracts: int, order_type: str = "market_order",
+                 limit_price: float | None = None, stop_loss: float | None = None,
+                 take_profit: float | None = None) -> list[ApprovedOrder]:
+    """Turn a decision into at most two orders: a reduce-only leg that closes an existing opposite
+    position, then the guarded opening leg. Both use the trader's order type and limit price; the
+    bracket (stop-loss / take-profit) attaches to the opening leg only."""
     if decision.action == "BLOCK" or decision.approved.size < 1:
         raise InvariantViolation("BLOCKED decision can never be sent (invariant c)")
-    size = min(decision.approved.size, decision.requested.size, max_contracts)
     from .decide import intent_id_for
-    order = ApprovedOrder(intent_id_for(decision.account_id, decision.alert_id), decision.account_id, decision.symbol, decision.approved.side, size,
-                          decision.approved.leverage, False, decision.requested.size, "entry")
+    total = min(decision.approved.size, decision.requested.size)
+    reduce = min(decision.reduce_size, total)
+    opening = min(total - reduce, max_contracts)
+    base = intent_id_for(decision.account_id, decision.alert_id)
+    legs: list[ApprovedOrder] = []
+    if reduce > 0:
+        legs.append(ApprovedOrder(base + "r", decision.account_id, decision.symbol, decision.approved.side,
+                                  min(reduce, max_contracts), decision.approved.leverage, True, reduce, "reduce",
+                                  order_type, limit_price))
+    if opening > 0:
+        legs.append(ApprovedOrder(base, decision.account_id, decision.symbol, decision.approved.side, opening,
+                                  decision.approved.leverage, False, decision.requested.size - reduce, "entry",
+                                  order_type, limit_price, stop_loss, take_profit))
+    if sum(o.size for o in legs) > decision.requested.size:
+        raise InvariantViolation("legs exceed requested size (invariant a)")
+    for o in legs:
+        assert_sendable(o)
+    return legs
+
+
+def approve_entry(decision: Decision, max_contracts: int) -> ApprovedOrder:
+    """The opening leg only (kept for callers that never hold positions)."""
+    legs = [o for o in approve_legs(decision, max_contracts) if o.kind == "entry"]
+    if not legs:
+        raise InvariantViolation("decision has no opening leg")
+    return legs[0]
+
+
+def approve_close(account_id: str, symbol: str, position_size: int, intent_id: str, max_contracts: int) -> ApprovedOrder:
+    """Reduce-only market order that flattens one instrument (never flips or grows it)."""
+    if position_size == 0:
+        raise InvariantViolation("no position to close")
+    size = min(abs(position_size), max_contracts)
+    order = ApprovedOrder(intent_id, account_id, symbol, "sell" if position_size > 0 else "buy", size, 1, True,
+                          abs(position_size), "close")
     assert_sendable(order)
     return order
 
@@ -60,8 +101,12 @@ def assert_sendable(order: ApprovedOrder) -> None:
         raise InvariantViolation("size must be >= 1 (a BLOCK is never sent)")
     if order.size > order.requested_size:
         raise InvariantViolation("order larger than requested (invariant a)")
-    if order.kind == "hedge" and not order.reduce_only:
-        raise InvariantViolation("hedges must be reduce-only (invariant b)")
+    if order.kind in ("hedge", "reduce", "close") and not order.reduce_only:
+        raise InvariantViolation("hedges, closes and reduce legs must be reduce-only (invariant b)")
+    if order.order_type not in ("market_order", "limit_order"):
+        raise InvariantViolation("unsupported order type")
+    if order.order_type == "limit_order" and not (order.limit_price and order.limit_price > 0):
+        raise InvariantViolation("limit order without a price")
     if order.side not in ("buy", "sell"):
         raise InvariantViolation("invalid side")
     if not order.intent_id:

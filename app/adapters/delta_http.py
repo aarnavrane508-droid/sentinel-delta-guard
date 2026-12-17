@@ -202,11 +202,62 @@ class DeltaHTTP:
         pid = self.trade_product_id(symbol)
         return self.private("POST", f"/v2/products/{pid}/orders/leverage", body={"leverage": int(leverage)})
 
-    def place_order(self, symbol: str, side: str, size: int, reduce_only: bool, client_order_id: str) -> dict[str, Any]:
+    def tick_size(self, symbol: str) -> float:
+        return float(self.product(symbol, base=self.trade_url).get("tick_size") or 0.5)
+
+    @staticmethod
+    def round_tick(price: float, tick: float) -> str:
+        """Delta rejects prices off the tick grid; send as a string, as the docs show."""
+        steps = round(price / tick)
+        decimals = max(0, len(f"{tick:.10f}".rstrip("0").split(".")[1]) if "." in f"{tick:.10f}".rstrip("0") else 0)
+        return f"{steps * tick:.{decimals}f}"
+
+    def place_order(self, symbol: str, side: str, size: int, reduce_only: bool, client_order_id: str,
+                    order_type: str = "market_order", limit_price: float | None = None,
+                    stop_loss: float | None = None, take_profit: float | None = None) -> dict[str, Any]:
+        """POST /v2/orders. Limit orders are GTC; optional bracket stop-loss / take-profit are attached
+        with Delta's bracket_* fields (strings, rounded to the product tick on the trading host)."""
         pid = self.trade_product_id(symbol)
-        body = {"product_id": pid, "size": int(size), "side": side, "order_type": "market_order",
-                "reduce_only": bool(reduce_only), "client_order_id": client_order_id[:32]}
+        body: dict[str, Any] = {"product_id": pid, "size": int(size), "side": side, "order_type": order_type,
+                                "reduce_only": bool(reduce_only), "client_order_id": client_order_id[:32]}
+        if order_type == "limit_order" or stop_loss or take_profit:
+            tick = self.tick_size(symbol)
+            if order_type == "limit_order":
+                body["limit_price"] = self.round_tick(float(limit_price or 0), tick)
+                body["time_in_force"] = "gtc"
+            if stop_loss:
+                body["bracket_stop_loss_price"] = self.round_tick(stop_loss, tick)
+                body["bracket_stop_trigger_method"] = "mark_price"
+            if take_profit:
+                body["bracket_take_profit_price"] = self.round_tick(take_profit, tick)
         return self.private("POST", "/v2/orders", body=body)
+
+    def set_position_bracket(self, symbol: str, stop_loss: float | None, take_profit: float | None) -> dict[str, Any]:
+        """POST /v2/orders/bracket: stop-loss (market) / take-profit (limit) on the WHOLE open position.
+        Delta allows one bracket per position; verified live on testnet 2026-12-17."""
+        tick = self.tick_size(symbol)
+        body: dict[str, Any] = {"product_id": self.trade_product_id(symbol), "bracket_stop_trigger_method": "mark_price"}
+        if stop_loss:
+            body["stop_loss_order"] = {"order_type": "market_order", "stop_price": self.round_tick(stop_loss, tick)}
+        if take_profit:
+            tp = self.round_tick(take_profit, tick)
+            body["take_profit_order"] = {"order_type": "limit_order", "stop_price": tp, "limit_price": tp}
+        return self.private("POST", "/v2/orders/bracket", body=body)
+
+    def cancel_order(self, symbol: str, order_id: int) -> dict[str, Any]:
+        return self.private("DELETE", "/v2/orders", body={"id": int(order_id), "product_id": self.trade_product_id(symbol)})
+
+    def open_orders(self, symbols: list[str]) -> list[dict[str, Any]]:
+        ids = ",".join(str(self.trade_product_id(s)) for s in symbols)
+        return self.private("GET", "/v2/orders", params={"product_ids": ids, "states": "open,pending", "page_size": 50})
+
+    def order_history(self, symbols: list[str], page_size: int = 25) -> list[dict[str, Any]]:
+        ids = ",".join(str(self.trade_product_id(s)) for s in symbols)
+        return self.private("GET", "/v2/orders/history", params={"product_ids": ids, "page_size": page_size})
+
+    def fills(self, symbols: list[str], page_size: int = 25) -> list[dict[str, Any]]:
+        ids = ",".join(str(self.trade_product_id(s)) for s in symbols)
+        return self.private("GET", "/v2/fills", params={"product_ids": ids, "page_size": page_size})
 
     def order_by_client_id(self, client_order_id: str) -> dict[str, Any] | None:
         try:

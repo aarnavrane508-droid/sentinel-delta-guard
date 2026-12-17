@@ -13,7 +13,7 @@ from typing import Any
 
 from sentinel_core import (
     STRATEGIES, Alert, GuardMode, InvariantViolation, OrderExecutor, OrderIntent, Position, PreTradeGuard,
-    approve_entry, approve_hedge, assess_position, receipt, replay, to_dict,
+    approve_close, approve_hedge, approve_legs, assess_position, receipt, replay, to_dict,
 )
 from sentinel_core import cohort as cohort_mod
 from sentinel_core.config import SentinelConfig
@@ -201,10 +201,22 @@ class SentinelService:
         return {"scenarios": find_scenarios(b.candles, b.regimes)}
 
     # ------------------------------------------------------------------ check / execute
+    def live_position(self, symbol: str) -> int | None:
+        """Signed live position on the trading account (None if no key or it cannot be read)."""
+        if not self.s.has_keys:
+            return None
+        try:
+            return sum(p.size for p in self.accounts.positions(self.s.default_account_id) if p.symbol == symbol)
+        except DeltaError as e:
+            log.warning(f"position read failed: {e.code}")
+            return None
+
     def check(self, *, symbol: str, strategy: str, side: str, size: int, leverage: int, equity_usd: float,
               risk_pct: float, max_slippage_bps: float, mode: str = "full", vol_multiplier: float = 1.0,
               scenario: str = "live", alert_id: str | None = None, alert_age_s: float = 0.0,
-              account_id: str | None = None, source: str = "web", trigger_time: float | None = None) -> dict[str, Any]:
+              account_id: str | None = None, source: str = "web", trigger_time: float | None = None,
+              order_type: str = "market_order", limit_price: float | None = None, stop_loss: float | None = None,
+              take_profit: float | None = None, position: int | None = None) -> dict[str, Any]:
         self._sym(symbol, strategy)
         now = time.time()
         replay_time = None
@@ -215,8 +227,15 @@ class SentinelService:
                 raise ServiceError("INPUT_INVALID", "scenario must be 'live' or an ISO timestamp") from e
         alert = Alert(alert_id or f"web-{uuid.uuid4().hex[:12]}", account_id or self.s.default_account_id, symbol, side,
                       int(size), int(leverage), strategy, trigger_time if trigger_time is not None else now - alert_age_s,
-                      now, source)
-        intent = OrderIntent(alert, GuardMode(mode), vol_multiplier, replay_time, equity_usd, risk_pct, max_slippage_bps)
+                      now, source, order_type, limit_price, stop_loss, take_profit)
+        pos_source = "none"
+        if position is None and replay_time is None:
+            position = self.live_position(symbol)
+            pos_source = f"live {self.s.delta_env} account" if position is not None else "unknown (no key): treated as flat"
+        elif position is not None:
+            pos_source = "given"
+        intent = OrderIntent(alert, GuardMode(mode), vol_multiplier, replay_time, equity_usd, risk_pct, max_slippage_bps,
+                             position or 0)
         t0 = time.perf_counter()
         verdict = self.guard.evaluate(intent, kill_switch=self.controls()["kill_switch"])
         self.metrics.observe("check", (time.perf_counter() - t0) * 1000)
@@ -233,6 +252,8 @@ class SentinelService:
         out["is_replay"] = replay_time is not None
         out["vol_multiplier"] = vol_multiplier
         out["source"] = source
+        out["position_source"] = pos_source
+        out["order"] = {"order_type": order_type, "limit_price": limit_price, "stop_loss": stop_loss, "take_profit": take_profit}
         out["market"] = {k: verdict.inputs.get("market", {}).get(k) for k in ("price_source", "funding_rate_pct_8h",
                                                                                "data_time", "contract_value")}
         return out
@@ -246,6 +267,8 @@ class SentinelService:
         return (d or decision_from_dict(row["decision"])), row
 
     def execute(self, decision_id: str) -> dict[str, Any]:
+        """Send an approved decision to Delta: reduce-only close leg first (if any), then the guarded
+        opening leg with the exact order type / limit / bracket that was checked. Never more than approved."""
         d, row = self._decision(decision_id)
         inputs = row.get("inputs", {})
         if inputs.get("replay_time"):
@@ -254,26 +277,120 @@ class SentinelService:
             raise ServiceError("DECISION_EXPIRED", "This decision is older than 3 minutes; run the check again on fresh data.")
         if d.action == "BLOCK":
             raise ServiceError("BLOCKED", "Sentinel blocked this order. A blocked order is never sent.", 409)
-        if self.controls()["kill_switch"]:
-            raise ServiceError("KILL_SWITCH_ACTIVE", "Global kill switch is on; no new orders are sent.", 409)
         if not self.s.has_keys:
             raise ServiceError("NO_API_KEY", "No Delta API key configured. Set DELTA_API_KEY and DELTA_API_SECRET "
                                              "(testnet Demo-account key) and restart.", 400)
+        a = inputs.get("alert", {})
         try:
-            order = approve_entry(d, self.s.max_order_contracts)
+            legs = approve_legs(d, self.s.max_order_contracts, a.get("order_type", "market_order"), a.get("limit_price"),
+                                a.get("stop_loss"), a.get("take_profit"))
         except InvariantViolation as e:
             raise ServiceError("INVARIANT", str(e), 409) from e
+        if self.controls()["kill_switch"]:
+            legs = [o for o in legs if o.reduce_only]
+            if not legs:
+                raise ServiceError("KILL_SWITCH_ACTIVE", "Global kill switch is on; no new exposure is sent.", 409)
+        # Delta allows one bracket per position: if a position already exists, attach SL/TP to the
+        # position after the entry instead of to the order (bracket_order_position_exists otherwise).
+        pending_bracket = None
+        if d.existing_position != 0:
+            import dataclasses as _dc
+            for i, o in enumerate(legs):
+                if o.kind == "entry" and (o.stop_loss or o.take_profit):
+                    pending_bracket = (o.stop_loss, o.take_profit)
+                    legs[i] = _dc.replace(o, stop_loss=None, take_profit=None)
+        results: list[dict[str, Any]] = []
+        for order in legs:
+            res = self.executor.execute(order)
+            if res.get("status") == "duplicate":
+                results.append({"kind": order.kind, "idempotent": True, "previous": res.get("previous"),
+                                "client_order_id": order.client_order_id})
+                continue
+            if res.get("status") == "error":
+                err = str(res.get("error", ""))
+                code = next((k for k in ("ip_not_whitelisted_for_api_key", "invalid_api_key", "Signature Mismatch",
+                                         "SignatureExpired", "UnauthorizedApiAccess") if k in err), None)
+                friendly = DeltaError("", code=code).friendly if code else err
+                raise ServiceError("EXCHANGE_ERROR", friendly, 502, {"raw": err[:300], "intent_id": order.intent_id,
+                                                                     "legs_sent": results})
+            results.append({"kind": order.kind, "order": res.get("order"), "status": res.get("status"),
+                            "sent": to_dict(order), "client_order_id": order.client_order_id})
+        if results and all(r.get("idempotent") for r in results):
+            return {"idempotent": True, "message": "This alert already produced its orders; nothing new was sent.",
+                    "legs": results}
+        if pending_bracket:
+            try:
+                br = self.http.set_position_bracket(d.symbol, *pending_bracket)
+                results.append({"kind": "position_bracket", "status": "placed",
+                                "stop_loss": (br.get("stop_loss_order") or {}).get("stop_price"),
+                                "take_profit": (br.get("take_profit_order") or {}).get("stop_price")})
+            except DeltaError as e:
+                results.append({"kind": "position_bracket", "status": "error", "error": e.friendly})
+        order_legs = [r for r in results if r.get("client_order_id")]
+        last = order_legs[-1] if order_legs else {}
+        return {"legs": results, "order": {"order": last.get("order")} if last.get("order") else None,
+                "client_order_id": last.get("client_order_id")}
+
+    def close_position(self, symbol: str) -> dict[str, Any]:
+        """Flatten one instrument with a reduce-only market order (allowed under the kill switch)."""
+        self._sym(symbol)
+        if not self.s.has_keys:
+            raise ServiceError("NO_API_KEY", "No Delta API key configured.")
+        pos = self.live_position(symbol)
+        if not pos:
+            raise ServiceError("NO_POSITION", f"No open {symbol} position on the {self.s.delta_env} account.")
+        order = approve_close(self.s.default_account_id, symbol, pos, "c_" + uuid.uuid4().hex[:16], self.s.max_order_contracts)
         res = self.executor.execute(order)
-        if res.get("status") == "duplicate":
-            return {"idempotent": True, "message": "This alert already produced an order; no second order was sent.",
-                    "previous": res.get("previous"), "client_order_id": order.client_order_id}
         if res.get("status") == "error":
-            err = str(res.get("error", ""))
-            code = next((k for k in ("ip_not_whitelisted_for_api_key", "invalid_api_key", "Signature Mismatch",
-                                     "SignatureExpired", "UnauthorizedApiAccess") if k in err), None)
-            friendly = DeltaError("", code=code).friendly if code else err
-            raise ServiceError("EXCHANGE_ERROR", friendly, 502, {"raw": err[:300], "intent_id": order.intent_id})
-        return {"order": res, "sent": to_dict(order), "client_order_id": order.client_order_id}
+            raise ServiceError("EXCHANGE_ERROR", str(res.get("error")), 502)
+        return {"closed": pos, "order": res.get("order"), "sent": to_dict(order)}
+
+    def protect_position(self, symbol: str, stop_loss: float | None, take_profit: float | None) -> dict[str, Any]:
+        """Stop-loss / take-profit on an existing position (reduce-only, Delta position bracket)."""
+        self._sym(symbol)
+        if not (stop_loss or take_profit):
+            raise ServiceError("INPUT_INVALID", "give a stop_loss and/or take_profit")
+        pos = self.live_position(symbol)
+        if not pos:
+            raise ServiceError("NO_POSITION", f"No open {symbol} position on the {self.s.delta_env} account.")
+        mark = float(self.http.ticker(symbol)["mark_price"])
+        long = pos > 0
+        if stop_loss and (stop_loss >= mark if long else stop_loss <= mark):
+            raise ServiceError("BRACKET_INVALID", f"For a {'long' if long else 'short'} the stop-loss must be "
+                                                  f"{'below' if long else 'above'} the mark {mark:,.2f}.")
+        if take_profit and (take_profit <= mark if long else take_profit >= mark):
+            raise ServiceError("BRACKET_INVALID", f"For a {'long' if long else 'short'} the take-profit must be "
+                                                  f"{'above' if long else 'below'} the mark {mark:,.2f}.")
+        br = self.http.set_position_bracket(symbol, stop_loss, take_profit)
+        self.sink.emit("position.bracket", {"symbol": symbol, "stop_loss": stop_loss, "take_profit": take_profit})
+        return {"position": pos, "mark": mark, "stop_loss": (br.get("stop_loss_order") or {}).get("stop_price"),
+                "take_profit": (br.get("take_profit_order") or {}).get("stop_price")}
+
+    def open_orders(self) -> list[dict[str, Any]]:
+        if not self.s.has_keys:
+            return []
+        from ..adapters.delta_adapters import _order_view
+        return [_order_view(o) for o in self.http.open_orders(list(SYMBOLS))]
+
+    def cancel_order(self, symbol: str, order_id: int) -> dict[str, Any]:
+        self._sym(symbol)
+        if not self.s.has_keys:
+            raise ServiceError("NO_API_KEY", "No Delta API key configured.")
+        from ..adapters.delta_adapters import _order_view
+        res = self.http.cancel_order(symbol, order_id)
+        self.sink.emit("order.cancelled", {"order_id": order_id, "symbol": symbol})
+        return {"cancelled": _order_view(res)}
+
+    def trade_history(self) -> dict[str, Any]:
+        """Orders and fills straight from Delta: the same ids the Delta portal shows."""
+        if not self.s.has_keys:
+            return {"orders": [], "fills": [], "api_key_configured": False}
+        from ..adapters.delta_adapters import _order_view
+        orders = [_order_view(o) for o in self.http.order_history(list(SYMBOLS))]
+        fills = [{k: f.get(k) for k in ("id", "order_id", "side", "size", "price", "role", "commission", "created_at",
+                                        "product_symbol")} for f in self.http.fills(list(SYMBOLS))]
+        return {"orders": orders, "fills": fills, "env": self.s.delta_env,
+                "portal": "https://demo.delta.exchange" if self.s.delta_env == "testnet" else "https://www.delta.exchange"}
 
     # ------------------------------------------------------------------ account / protect / hedge
     def account(self) -> dict[str, Any]:
@@ -420,7 +537,7 @@ class SentinelService:
         out["chaos_kind"] = kind
         return out
 
-    def webhook(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def webhook(self, payload: dict[str, Any], force_execute: bool = False) -> dict[str, Any]:
         """TradingView JSON -> guard -> (optional) testnet order. Bad input fails closed."""
         sym = str(payload.get("symbol", "")).upper().replace(".P", "").replace("PERP", "")
         strategy = payload.get("strategy") or payload.get("strategy_id")
@@ -442,13 +559,22 @@ class SentinelService:
                                                 "side buy|sell, qty 1..100000, leverage 1..200")
         alert_id = str(payload.get("alert_id") or "tv-" + hashlib.sha256(
             f"{sym}|{side}|{size}|{payload.get('trigger_time')}|{strategy}".encode()).hexdigest()[:20])[:64]
-        res = self.check(symbol=sym, strategy=strategy, side=side, size=size, leverage=lev,
+        def _f(k: str) -> float | None:
+            v = payload.get(k)
+            try:
+                return float(v) if v not in (None, "") else None
+            except (TypeError, ValueError) as e:
+                raise ServiceError("INPUT_INVALID", f"{k} must be a number") from e
+        otype = "limit_order" if str(payload.get("order_type", "market")).startswith("limit") else "market_order"
+        res = self.check(order_type=otype, limit_price=_f("limit_price") or _f("price") if otype == "limit_order" else None,
+                         stop_loss=_f("stop_loss"), take_profit=_f("take_profit"),
+                         symbol=sym, strategy=strategy, side=side, size=size, leverage=lev,
                          equity_usd=float(payload.get("equity_usd", 1000)), risk_pct=float(payload.get("risk_pct", 1)),
                          max_slippage_bps=float(payload.get("max_slippage_bps", 10)), mode=mode, alert_id=alert_id,
                          source="tradingview", trigger_time=trig if trig is not None else time.time())
         out = {"decision_id": res["decision_id"], "action": res["action"], "computed_action": res["computed_action"],
                "mode": mode, "approved": res["approved"], "reason_codes": res["reason_codes"], "receipt": res["receipt"]}
-        if self.s.auto_execute and res["action"] != "BLOCK" and self.s.has_keys:
+        if (self.s.auto_execute or force_execute) and res["action"] != "BLOCK" and self.s.has_keys:
             try:
                 out["execution"] = self.execute(res["decision_id"])
             except ServiceError as e:

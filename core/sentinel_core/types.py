@@ -57,6 +57,10 @@ class Alert:
     trigger_time: float         # unix seconds when the alert fired
     received_time: float        # unix seconds when Sentinel received it (passed in, no clock inside)
     source: str = "web"
+    order_type: str = "market_order"        # "market_order" | "limit_order"
+    limit_price: float | None = None
+    stop_loss: float | None = None          # optional bracket stop-loss (also defines the risk distance)
+    take_profit: float | None = None        # optional bracket take-profit
 
 
 @dataclass
@@ -137,7 +141,7 @@ class AccountState:
     risk_pct: float = 1.0               # % of equity accepted as loss per trade
     max_slippage_bps: float = 10.0
     recent_alert_ids: frozenset[str] = frozenset()   # from the DecisionStore (idempotency)
-    open_position_contracts: int = 0
+    open_position_contracts: int = 0      # signed: + long, - short (same instrument)
 
 
 @dataclass
@@ -197,6 +201,8 @@ class Decision:
     config_version: str
     latency_ms: float = 0.0
     fail_closed: bool = False
+    reduce_size: int = 0          # part of `approved` that only closes an existing opposite position (reduce-only)
+    existing_position: int = 0    # signed position on this instrument when the decision was made
 
 
 @dataclass

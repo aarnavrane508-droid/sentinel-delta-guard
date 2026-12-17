@@ -212,3 +212,56 @@ def test_bench_and_calibration(shared):
     assert len(b["rows"]) == 8 and {r["status"] for r in b["rows"]} <= {"ACTIVE", "HALF", "PAUSED"}
     k = c.post("/api/v1/contract", json={}).json()
     assert "spearman" in k["calibration"] and k["calibration"]["n"] > 0
+
+
+def test_flip_sends_reduce_then_open(tmp_path):
+    c, fake, _ = make_client(tmp_path)
+    fake.position["BTCUSD"] = 2
+    d = c.post("/api/v1/check", json={"side": "sell", "size": 3, "leverage": 2, "mode": "observe"}).json()
+    assert d["existing_position"] == 2 and d["reduce_size"] == 2
+    r = c.post("/api/v1/execute", json={"decision_id": d["decision_id"]}).json()
+    kinds = [(leg["kind"], leg["order"]["reduce_only"], leg["order"]["size"]) for leg in r["legs"]]
+    assert kinds == [("reduce", True, 2), ("entry", False, 1)]
+    assert fake.position["BTCUSD"] == -1
+
+
+def test_limit_bracket_cancel_close_history(tmp_path):
+    c, fake, _ = make_client(tmp_path)
+    mark = float(fake.frames["BTCUSD"]["close"].iloc[-1])
+    d = c.post("/api/v1/check", json={"size": 1, "leverage": 2, "mode": "observe", "order_type": "limit_order",
+                                      "limit_price": round(mark * 0.98, 1), "stop_loss": round(mark * 0.95, 1),
+                                      "take_profit": round(mark * 1.05, 1)}).json()
+    r = c.post("/api/v1/execute", json={"decision_id": d["decision_id"]}).json()
+    o = r["legs"][0]["order"]
+    assert o["state"] == "open" and float(o["limit_price"]) % 0.5 == 0 and o["bracket_stop_loss_price"]
+    assert [x["id"] for x in c.get("/api/v1/orders/open").json()] == [o["id"]]
+    assert c.post("/api/v1/orders/cancel", json={"symbol": "BTCUSD", "order_id": o["id"]}).json()["cancelled"]["state"] == "cancelled"
+    assert c.get("/api/v1/orders/open").json() == []
+    fake.position["BTCUSD"] = -4
+    cl = c.post("/api/v1/position/close", json={"symbol": "BTCUSD"}).json()
+    assert cl["closed"] == -4 and fake.orders[-1]["reduce_only"] is True and fake.orders[-1]["side"] == "buy"
+    assert fake.position["BTCUSD"] == 0
+    t = c.get("/api/v1/trades").json()
+    assert t["orders"] and t["fills"] and t["portal"].startswith("https://demo.delta.exchange")
+
+
+def test_bracket_with_existing_position_goes_to_position(tmp_path):
+    c, fake, _ = make_client(tmp_path)
+    fake.position["BTCUSD"] = 1
+    mark = float(fake.frames["BTCUSD"]["close"].iloc[-1])
+    d = c.post("/api/v1/check", json={"size": 1, "leverage": 2, "mode": "observe",
+                                      "stop_loss": round(mark * 0.95, 1), "take_profit": round(mark * 1.05, 1)}).json()
+    r = c.post("/api/v1/execute", json={"decision_id": d["decision_id"]})
+    assert r.status_code == 200, r.text
+    legs = r.json()["legs"]
+    assert legs[0]["kind"] == "entry" and legs[-1]["kind"] == "position_bracket" and legs[-1]["status"] == "placed"
+    assert "BTCUSD" in fake.brackets and r.json()["client_order_id"]
+
+
+def test_simulated_tradingview_alert_executes_through_webhook_handler(tmp_path):
+    c, fake, _ = make_client(tmp_path)
+    c.post("/api/v1/controls", json={"webhook_mode": "observe"})      # operator sets the Trust Ladder stage
+    r = c.post("/api/v1/webhook/simulate", json={"symbol": "BTCUSD.P", "side": "buy", "qty": 1, "leverage": 2,
+                                                  "mode": "observe", "execute": True}).json()
+    assert r["action"] == "ALLOW" and r["execution"]["legs"][0]["order"]["state"] == "closed"
+    assert len(fake.orders) == 1

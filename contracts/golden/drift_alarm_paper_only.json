@@ -21,12 +21,16 @@
       "account_id": "acct",
       "alert_id": "g-drift_alarm_paper_only",
       "leverage": 5,
+      "limit_price": null,
+      "order_type": "market_order",
       "received_time": 1800000000.0,
       "side": "buy",
       "size": 5,
       "source": "web",
+      "stop_loss": null,
       "strategy": "ema_21_55",
       "symbol": "BTCUSD",
+      "take_profit": null,
       "trigger_time": 1800000000.0
     },
     "market": {

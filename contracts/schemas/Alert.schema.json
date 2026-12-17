@@ -12,6 +12,19 @@
         "leverage": {
           "type": "integer"
         },
+        "limit_price": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "order_type": {
+          "type": "string"
+        },
         "received_time": {
           "type": "number"
         },
@@ -24,11 +37,31 @@
         "source": {
           "type": "string"
         },
+        "stop_loss": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "strategy": {
           "type": "string"
         },
         "symbol": {
           "type": "string"
+        },
+        "take_profit": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "trigger_time": {
           "type": "number"

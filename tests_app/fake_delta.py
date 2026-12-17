@@ -20,6 +20,7 @@ class FakeDelta:
         self.frames = {s: pd.read_csv(DATA / f"{s}_1h.csv", parse_dates=["time"]) for s in ("BTCUSD", "ETHUSD")}
         self.orders: list[dict] = []
         self.position = {"BTCUSD": 0, "ETHUSD": 0}
+        self.brackets: dict[str, dict] = {}
         self.reject_code = reject_code
         self.fail_market = False
         self.calls: list[str] = []
@@ -57,7 +58,7 @@ class FakeDelta:
                              "sell": [{"price": str(mid + 0.5 * (i + 1)), "size": 3000} for i in range(30)],
                              "last_updated_at": int(time.time() * 1e6)})
         if p.startswith("/v2/products/") and req.method == "GET":
-            return self._ok({"id": 84 if sym == "BTCUSD" else 85, "symbol": sym, "maintenance_margin": "0.25",
+            return self._ok({"id": 84 if sym == "BTCUSD" else 85, "symbol": sym, "maintenance_margin": "0.25", "tick_size": "0.5",
                              "contract_value": "0.001" if sym == "BTCUSD" else "0.01"})
         # ---- private: verify signature like Delta does
         ts, sig = req.headers.get("timestamp", ""), req.headers.get("signature", "")
@@ -70,9 +71,41 @@ class FakeDelta:
             return httpx.Response(401, json={"success": False, "error": {"code": "Signature Mismatch"}})
         if self.reject_code:
             return httpx.Response(401, json={"success": False, "error": {"code": self.reject_code}})
+        if p == "/v2/orders/bracket" and req.method == "POST":
+            o = json.loads(body)
+            sym = "BTCUSD" if o["product_id"] == 84 else "ETHUSD"
+            if not self.position[sym]:
+                return httpx.Response(400, json={"success": False, "error": {"code": "no_position_for_bracket"}})
+            self.brackets[sym] = o
+            return self._ok({"stop_loss_order": dict(o.get("stop_loss_order") or {}), "take_profit_order": dict(o.get("take_profit_order") or {})})
+        if p == "/v2/orders" and req.method == "DELETE":
+            o = json.loads(body)
+            for rec in self.orders:
+                if rec["id"] == o["id"] and rec["state"] == "open":
+                    rec["state"] = "cancelled"
+                    return self._ok(rec)
+            return httpx.Response(404, json={"success": False, "error": {"code": "open_order_not_found"}})
+        if p == "/v2/orders" and req.method == "GET":
+            return self._ok([o for o in self.orders if o["state"] == "open"])
+        if p == "/v2/orders/history":
+            return self._ok(list(reversed(self.orders)))
+        if p == "/v2/fills":
+            return self._ok([{"id": str(o["id"]), "order_id": str(o["id"]), "side": o["side"], "size": str(o["size"]),
+                              "price": "100", "role": "taker", "commission": "0.01", "created_at": "now",
+                              "product_symbol": o["product_symbol"]} for o in reversed(self.orders) if o["state"] == "closed"])
         if p == "/v2/orders" and req.method == "POST":
             o = json.loads(body)
             sym = "BTCUSD" if o["product_id"] == 84 else "ETHUSD"
+            if (o.get("bracket_stop_loss_price") or o.get("bracket_take_profit_price")) and self.position[sym]:
+                return httpx.Response(400, json={"success": False, "error": {"code": "bracket_order_position_exists"}})
+            if o["order_type"] == "limit_order":
+                rec = {"id": len(self.orders) + 1000, "state": "open", "side": o["side"], "size": o["size"],
+                       "reduce_only": o.get("reduce_only"), "client_order_id": o.get("client_order_id"),
+                       "order_type": "limit_order", "limit_price": o["limit_price"], "product_symbol": sym,
+                       "bracket_stop_loss_price": o.get("bracket_stop_loss_price"),
+                       "bracket_take_profit_price": o.get("bracket_take_profit_price")}
+                self.orders.append(rec)
+                return self._ok(rec)
             pos = self.position[sym]
             delta = o["size"] if o["side"] == "buy" else -o["size"]
             if o.get("reduce_only") and (pos == 0 or abs(pos + delta) > abs(pos) or (pos > 0) != (pos + delta > 0) and pos + delta != 0):
@@ -80,7 +113,7 @@ class FakeDelta:
             self.position[sym] += delta
             rec = {"id": len(self.orders) + 1000, "state": "closed", "side": o["side"], "size": o["size"],
                    "reduce_only": o.get("reduce_only"), "client_order_id": o.get("client_order_id"),
-                   "average_fill_price": "100", "product_symbol": sym}
+                   "average_fill_price": "100", "product_symbol": sym, "order_type": "market_order"}
             self.orders.append(rec)
             return self._ok(rec)
         if p.endswith("/orders/leverage"):
