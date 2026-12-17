@@ -247,10 +247,26 @@ function makeMainChart() {
     crosshair: { mode: 0, vertLine: { color: c.grid, labelBackgroundColor: "#2C2C2E" }, horzLine: { color: c.grid, labelBackgroundColor: "#2C2C2E" } },
     // Trading-platform controls: wheel / pinch zooms around the cursor, drag pans, drag an axis to stretch it,
     // double-click an axis to reset. Page scroll still works outside the chart.
-    handleScroll: { mouseWheel: false, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
+    handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     handleScale: { mouseWheel: true, pinch: true, axisPressedMouseMove: { time: true, price: true }, axisDoubleClickReset: { time: true, price: true } },
     kineticScroll: { mouse: false, touch: true } });
   el.addEventListener("dblclick", () => { chart.timeScale().fitContent(); chart.priceScale("right").applyOptions({ autoScale: true }); });
+  // Move left / right: arrow keys when the chart has focus, and the ‹ › Latest buttons.
+  el.tabIndex = 0;
+  el.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight Home End");
+  const pan = (bars) => { const ts = chart.timeScale(), r = ts.getVisibleLogicalRange(); if (r) ts.setVisibleLogicalRange({ from: r.from + bars, to: r.to + bars }); };
+  const step = () => { const r = chart.timeScale().getVisibleLogicalRange(); return r ? Math.max(1, Math.round((r.to - r.from) / 6)) : 10; };
+  el.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowLeft") { pan(-step()); e.preventDefault(); }
+    else if (e.key === "ArrowRight") { pan(step()); e.preventDefault(); }
+    else if (e.key === "End") { chart.timeScale().scrollToRealTime(); e.preventDefault(); }
+    else if (e.key === "Home") { chart.timeScale().fitContent(); e.preventDefault(); }
+  });
+  const nav = document.getElementById("chartNav");
+  if (nav) nav.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-pan]"); if (!b) return;
+    if (b.dataset.pan === "left") pan(-step()); else if (b.dataset.pan === "right") pan(step()); else chart.timeScale().scrollToRealTime();
+  });
   let lastW = el.clientWidth;
   new ResizeObserver(() => {
     const w = el.clientWidth;
@@ -591,7 +607,8 @@ function drawNwChart(r) {
     state.charts.nw = LightweightCharts.createChart(el, { height: el.clientHeight || 320,
       layout: { background: { color: "transparent" }, textColor: c.text, fontFamily: "-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif", fontSize: 11.5 },
       grid: { vertLines: { visible: false }, horzLines: { color: c.grid, style: 1 } }, rightPriceScale: { borderVisible: false },
-      timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false }, handleScale: { mouseWheel: true, pinch: true } });
+      timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false }, handleScale: { mouseWheel: true, pinch: true },
+      handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false } });
     let lastW = el.clientWidth;
     new ResizeObserver(() => { const w = el.clientWidth; state.charts.nw.applyOptions({ width: w }); if (lastW < 50 && w >= 50) state.charts.nw.timeScale().fitContent(); lastW = w; }).observe(el);
   }

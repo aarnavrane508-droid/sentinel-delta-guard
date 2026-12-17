@@ -747,3 +747,11 @@ body.is-landing .gnav .logo { visibility: hidden; }
   .ticker:hover .ticker-track { animation-play-state: paused !important; }
   .ticker-item .px, .q-price dd { transition: color .5s ease !important; }
 }
+
+/* chart panning affordances */
+#miniChart, #nwChart { cursor: grab; outline: none; }
+#miniChart:active, #nwChart:active { cursor: grabbing; }
+#miniChart:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
+.chart-bar .chart-nav { margin-left: auto; }
+.chart-bar .chart-nav + .seg { margin-left: 8px; }
+.chart-nav button[data-pan="left"], .chart-nav button[data-pan="right"] { font-size: 16px; padding-top: 3px; padding-bottom: 5px; min-width: 32px; }

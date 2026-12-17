@@ -115,7 +115,12 @@
       <div class="chart-bar">
         <span class="q-range" id="qRange">7 days · 1h candles</span>
         <span class="live-dot" id="liveDot" title="Streaming from Delta's public WebSocket">Live</span>
-        <span class="chart-hint">Scroll to zoom · drag to pan · double-click to reset</span>
+        <span class="chart-hint">Scroll to zoom · drag or swipe to move · double-click to reset</span>
+        <div class="seg small chart-nav" role="group" aria-label="Move the chart" id="chartNav">
+          <button type="button" data-pan="left" aria-label="Move back in time">‹</button>
+          <button type="button" data-pan="right" aria-label="Move forward in time">›</button>
+          <button type="button" data-pan="latest">Latest</button>
+        </div>
         <div class="seg small" role="group" aria-label="Chart type" id="chartType">
           <button type="button" data-ct="candles" class="on" aria-pressed="true">Candles</button>
           <button type="button" data-ct="line" aria-pressed="false">Line</button>
