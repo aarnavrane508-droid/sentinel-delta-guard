@@ -79,7 +79,8 @@ function bindSeg(container, attr, onChange) {
 /* ── motion helpers (all driven by real data) ───────────────────────────────── */
 const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
 function flash(el, dir) {
-  if (!el || !dir || reduceMotion) return;
+  // A colour change is not motion: price flashes stay on even with "reduce motion" (they are live data).
+  if (!el || !dir) return;
   el.classList.remove("flash-up", "flash-down"); void el.offsetWidth;
   el.classList.add(dir > 0 ? "flash-up" : "flash-down");
   clearTimeout(el._ft); el._ft = setTimeout(() => el.classList.remove("flash-up", "flash-down"), 900);
@@ -87,8 +88,8 @@ function flash(el, dir) {
 function tweenPrice(el, to, sym) {
   const dp = to < 100 ? 3 : 1, from = el._v, sameSym = el._sym === sym;
   el._v = to; el._sym = sym;
+  if (from !== undefined && sameSym && from !== to) flash(el, to - from);
   if (from === undefined || !sameSym || reduceMotion) { el.textContent = "$" + fmt(to, dp); return; }
-  if (from !== to) flash(el, to - from);
   const t0 = performance.now(), dur = 600;
   const step = (t) => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
     el.textContent = "$" + fmt(from + (to - from) * e, dp); if (k < 1) requestAnimationFrame(step); };

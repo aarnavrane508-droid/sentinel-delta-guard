@@ -737,3 +737,13 @@ table.log th.r, table.log td.r { text-align: right; }
 
 /* landing: the big wordmark is the logo, so the small one in the top bar is hidden */
 body.is-landing .gnav .logo { visibility: hidden; }
+
+/* Reduce motion keeps live-data cues: the ticker still scrolls (slowly, pauses on hover) and prices still
+   change colour; only decorative motion (count-ups, fades, slides, chart draw-in) is switched off. */
+@media (prefers-reduced-motion: reduce) {
+  .ticker { overflow: hidden !important; -webkit-mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent) !important;
+    mask-image: linear-gradient(90deg, transparent, #000 5%, #000 95%, transparent) !important; }
+  .ticker-track { animation: tick var(--tick-dur, 1200s) linear infinite !important; }
+  .ticker:hover .ticker-track { animation-play-state: paused !important; }
+  .ticker-item .px, .q-price dd { transition: color .5s ease !important; }
+}
