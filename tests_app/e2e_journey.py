@@ -75,7 +75,9 @@ with sync_playwright() as p:
                 journey(page, tag)
             else:
                 page.goto(BASE, wait_until="networkidle")
-                page.wait_for_selector(".ticker-item", timeout=60000)
+                page.wait_for_selector(".m-tile", timeout=60000)          # landing: live mosaic
+                page.wait_for_timeout(2500); page.screenshot(path=str(OUT / f"{tag}-landing.png"))
+                page.click("#getStarted"); page.wait_for_selector(".ticker-item", timeout=60000)
             page.wait_for_timeout(800)
             page.screenshot(path=str(OUT / f"{tag}-full.png"), full_page=True)
             page.evaluate("window.scrollTo(0,0)"); page.screenshot(path=str(OUT / f"{tag}-top.png"))

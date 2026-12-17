@@ -41,6 +41,10 @@ Reference: *iOS Stocks Redesign* (Dylan Chasse, Dribbble). Dark is now the defau
 - **Controls:** iOS segmented control (translucent track, raised selected segment), filled rounded inputs, 12 px-radius buttons, the system-blue accent, and a red kill-switch label.
 - **Charts:** a 2 px line with a gradient fading to black, dotted hairline grid, one axis label per day, and an iOS tooltip (`#2C2C2E`, 10 px radius).
 
+## v6: blocks + landing (17 Dec 2026)
+- **Blocky system:** no rounded cards. Sections are sharp rectangles stacked with shared 1 px seams, and inner groups (ticket and account, checks and receipt, label and heat map, KPI rows, stats, journal summary) tile inside them with the same seams, so every rectangle fits flush against its neighbours. Controls have 2 px corners.
+- **Landing:** a live mosaic of real Delta prices fills the screen behind a gradient veil. The shield mark draws itself, "checked" gets a drawn underline, counters count up from live endpoints, and four feature blocks link into the app. Reduced motion shows everything static.
+
 ## v5: views, live candles, Beta (17 Dec 2026)
 - The top bar now **switches views** instead of scrolling one long page: Markets (live chart and overview), Trade, Guard (alert → receipt → order), Contract, Protect, Value, Activity, Beta.
 - **Markets:** candlesticks by default, plus line and bars; a green "Live" indicator while the WebSocket streams; a 24h stats strip; top gainers and losers.

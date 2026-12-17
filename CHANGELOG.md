@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.0 (2026-12-17)
+- **Landing page** (`#/`, the default view): a full-bleed live price mosaic of Delta's most traded perpetuals (each tile tinted by its real 24h move, pulsing on change), a self-drawing Sentinel shield, a headline, and real counters (perpetuals watched, today's median safe leverage, decisions on record, guard round-trip p50). **Get started** opens Markets.
+- **Blocky tiled layout:** sharp-edged blocks that share 1 px seams (sections, desk, receipt and checks, contract, KPIs, stats, heat map); controls use 2 px corners.
+- The live price block and candlestick chart now also head the **Trade** view.
+
 ## 1.5.0 (2026-12-17)
 - **Views:** the top bar switches between Markets · Trade · Guard · Contract · Protect · Value · Activity · Beta (hash routing; deep links such as `#s3` open the right view).
 - **Live market:** candlesticks by default with a Candles / Line / Bars switch. The browser streams Delta's public WebSocket (`all_trades`, about 1–2 updates a second, verified), so the last-traded price and the forming hourly candle update on every real trade. Falls back to `GET /api/v1/quote/{symbol}` every second.

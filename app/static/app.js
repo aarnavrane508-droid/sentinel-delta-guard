@@ -135,10 +135,11 @@ async function loadTicker() {
     $$(".ticker-item", track).forEach((el) => { (tickerEls[el.dataset.s] = tickerEls[el.dataset.s] || []).push(el); });
     requestAnimationFrame(() => track.style.setProperty("--tick-dur", Math.max(60, track.scrollWidth / 2 / 42) + "s"));
     $(".ticker").setAttribute("aria-label", `Live prices of ${d.count} Delta India perpetuals, updated every 5 seconds`);
-    renderMovers(d.tickers);
+    renderMovers(d.tickers); state.tickersData = d.tickers;
     return;
   }
-  renderMovers(d.tickers);
+  renderMovers(d.tickers); state.tickersData = d.tickers;
+  if (document.body.classList.contains("is-landing")) renderMosaic(d.tickers);
   d.tickers.forEach((t) => (tickerEls[t.symbol] || []).forEach((el) => {
     const px = el.querySelector(".px"), ch = el.querySelector(".ch");
     const prev = el._p; el._p = t.price;
@@ -399,21 +400,68 @@ function initScanner() {
   $("#scanMore").addEventListener("click", () => { state.scan.all = !state.scan.all; renderScanner(); });
 }
 
+
+/* ── landing: live mosaic of Delta's most traded perpetuals + real counters ── */
+const mosaicEls = {};
+function renderMosaic(tickers) {
+  const box = $("#lMosaic"); if (!box) return;
+  const w = box.clientWidth || window.innerWidth, h = box.clientHeight || window.innerHeight;
+  const cols = Math.max(3, Math.round(w / 170)), rows = Math.max(4, Math.ceil(h / 104));
+  const n = Math.min(tickers.length, cols * rows);
+  box.style.setProperty("--cols", cols);
+  const tint = (c) => { const a = Math.min(0.55, 0.08 + Math.abs(c) / 14); return `color-mix(in srgb, ${c >= 0 ? "var(--allow)" : "var(--block)"} ${Math.round(a * 100)}%, var(--bg))`; };
+  if (box.dataset.n !== String(n)) {
+    box.innerHTML = tickers.slice(0, n).map((t, i) => `<div class="m-tile" data-s="${esc(t.symbol)}" style="--d:${(i % cols) * 22 + Math.floor(i / cols) * 40}ms">
+      <b>${esc(t.symbol.replace(/USD$/, ""))}</b><span class="px">${fmt(t.price, priceDp(t.price))}</span><span class="ch">${pct(t.change_24h_pct, 2)}</span></div>`).join("");
+    box.dataset.n = String(n);
+    $$(".m-tile", box).forEach((el) => { mosaicEls[el.dataset.s] = el; });
+  }
+  tickers.slice(0, n).forEach((t) => {
+    const el = mosaicEls[t.symbol]; if (!el) return;
+    el.style.background = tint(t.change_24h_pct);
+    const px = el.querySelector(".px"), prev = el._p; el._p = t.price;
+    px.textContent = fmt(t.price, priceDp(t.price));
+    el.querySelector(".ch").textContent = pct(t.change_24h_pct, 2);
+    if (prev !== undefined && prev !== t.price && !reduceMotion) { el.classList.remove("pulse-up", "pulse-down"); void el.offsetWidth; el.classList.add(t.price > prev ? "pulse-up" : "pulse-down"); }
+  });
+}
+let landingLoaded = 0;
+async function loadLanding() {
+  if (state.tickersData) renderMosaic(state.tickersData);
+  if (Date.now() - landingLoaded < 15000) return;
+  landingLoaded = Date.now();
+  const dd = $$("#lStats dd");
+  const put = (i, html) => { if (dd[i]) { dd[i].classList.remove("skel"); dd[i].innerHTML = html; runCounts(dd[i]); } };
+  try { const t = await api("/api/v1/tickers"); state.tickersData = t.tickers; renderMosaic(t.tickers); put(0, cu("lperps", t.count, "int")); } catch (e) { put(0, "—"); }
+  try { const sc = await api("/api/v1/beta/scanner"); put(1, cu("llev", sc.median_safe_leverage || 0, "int") + "×"); } catch (e) { put(1, "—"); }
+  try {
+    const m = await api("/api/v1/metrics");
+    const n = Object.values(m.decisions_by_action || {}).reduce((a, b) => a + b, 0);
+    put(2, cu("ldec", n, "int"));
+    const lat = (m.latency_ms || {}).check;
+    put(3, lat ? cu("llat", lat.p50, "int") + " ms" : "—");
+  } catch (e) { put(2, "—"); put(3, "—"); }
+}
+window.addEventListener("resize", debounce(() => { if (document.body.classList.contains("is-landing") && state.tickersData) { $("#lMosaic").dataset.n = ""; renderMosaic(state.tickersData); } }, 200));
+
 /* ── views (top bar) ─────────────────────────────────────────────────────────── */
-const VIEWS = ["markets", "trade", "guard", "contract", "protect", "value", "activity", "beta"];
+const VIEWS = ["landing", "markets", "trade", "guard", "contract", "protect", "value", "activity", "beta"];
 function route() {
-  const h = location.hash || "#/markets";
+  const h = (location.hash && location.hash !== "#/" && location.hash !== "#") ? location.hash : "#/landing";
   let view = null, target = null;
   if (h.startsWith("#/")) view = h.slice(2);
   else { target = document.getElementById(decodeURIComponent(h.slice(1))); const host = target && target.closest("[data-view]"); view = host ? host.dataset.view : null; }
-  if (!VIEWS.includes(view)) view = "markets";
-  $$("main [data-view]").forEach((sec) => { sec.hidden = !(sec.dataset.view === view || sec.dataset.view === "all"); });
+  if (!VIEWS.includes(view)) view = "landing";
+  $$("main [data-view]").forEach((sec) => { const vs = sec.dataset.view.split(" "); sec.hidden = !(vs.includes(view) || (vs.includes("all") && view !== "landing")); });
+  document.body.classList.toggle("is-landing", view === "landing");
+  if (view === "landing") loadLanding();
   $$(".stepper a[data-nav]").forEach((a) => { const on = a.dataset.nav === view; a.classList.toggle("active", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   if (target && target.dataset.view !== "all") requestAnimationFrame(() => target.scrollIntoView({ block: "start" })); else window.scrollTo({ top: 0 });
   clearInterval(state.scan.timer);
   if (view === "beta") { loadScanner(); state.scan.timer = setInterval(loadScanner, 10000); }
   if (view === "value" && !$("#pane-replay").hidden) loadReplay();
-  document.title = `Sentinel · ${view[0].toUpperCase() + view.slice(1)}`;
+  document.title = view === "landing" ? "Sentinel · Every order, checked" : `Sentinel · ${view[0].toUpperCase() + view.slice(1)}`;
+  if (state.charts.main && (view === "markets" || view === "trade")) requestAnimationFrame(() => state.charts.main.applyOptions({ width: $("#miniChart").clientWidth }));
 }
 
 /* ── 1. contract ────────────────────────────────────── */

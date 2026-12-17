@@ -20,7 +20,7 @@
 
 <header class="gnav">
   <div class="gnav-in">
-    <a class="logo" href="#/markets" aria-label="Sentinel, back to top">
+    <a class="logo" href="#/" aria-label="Sentinel, back to top">
       <svg class="mark" viewBox="0 0 24 26" fill="none" aria-hidden="true"><path d="M21 2.2H3.1v8.4M20.9 10.6v8.2L12 24l-8.9-5.2v-2.6" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round"/><path class="guard" d="M3.1 10.6h17.8" stroke-width="2.5"/></svg>
       <span class="wordmark">Sentinel</span>
     </a>
@@ -54,7 +54,37 @@
 <div class="banner hidden" id="banner" role="alert"></div>
 
 <main id="main">
-  <section class="hero" id="top" data-view="markets" aria-label="Live market">
+  <section class="landing" data-view="landing" aria-labelledby="lhead">
+    <div class="l-mosaic" id="lMosaic" aria-label="Live prices of Delta's most traded perpetuals" role="img"></div>
+    <div class="l-veil" aria-hidden="true"></div>
+    <div class="l-content">
+      <svg class="l-mark" viewBox="0 0 24 26" fill="none" aria-hidden="true">
+        <path class="draw" d="M21 2.2H3.1v8.4M20.9 10.6v8.2L12 24l-8.9-5.2v-2.6" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+        <path class="draw guard" d="M3.1 10.6h17.8" stroke-width="1.6"/>
+      </svg>
+      <p class="l-kicker">Sentinel for Delta Exchange · Trading Bot + Algo Builder</p>
+      <h1 id="lhead" class="l-title">Every order,<br><span>checked</span> before it<br>reaches Delta.</h1>
+      <p class="l-sub">A pre-trade risk guard between your TradingView alert and the exchange. Seven checks on live Delta data, a plain-language receipt, and it can only ever make an order smaller.</p>
+      <div class="l-cta">
+        <a class="btn l-go" href="#/markets" id="getStarted">Get started</a>
+        <a class="btn l-ghost" href="#/beta">Open the risk scanner</a>
+      </div>
+      <dl class="l-stats" id="lStats">
+        <div><dt>Perpetuals watched live</dt><dd class="skel">&nbsp;</dd></div>
+        <div><dt>Median safe leverage today</dt><dd class="skel">&nbsp;</dd></div>
+        <div><dt>Decisions on record</dt><dd class="skel">&nbsp;</dd></div>
+        <div><dt>Guard round-trip</dt><dd class="skel">&nbsp;</dd></div>
+      </dl>
+    </div>
+    <div class="l-features">
+      <a href="#/guard"><b>Pre-trade guard</b><span>ALLOW · RESIZE · BLOCK, from seven live checks</span></a>
+      <a href="#/contract"><b>Health Contract</b><span>an honest grade for every Algo Builder strategy</span></a>
+      <a href="#/trade"><b>Guarded trading</b><span>orders, closes and hedges on your Delta account</span></a>
+      <a href="#/beta"><b>Risk scanner</b><span>safe leverage for all Delta perpetuals, live</span></a>
+    </div>
+  </section>
+
+  <section class="hero" id="top" data-view="markets trade" aria-label="Live market">
     <div class="hero-main">
       <p class="hero-meta"><span class="pill env" id="envPill" title="Orders go to Delta's testnet (Demo account); market data is live production data.">Testnet orders · Live data</span><span class="pill fresh" id="freshPill" aria-live="polite">Connecting…</span></p>
       <h1 class="q-name"><b id="qSym">BTCUSD</b><span id="qName">Bitcoin perpetual · Delta Exchange India</span></h1>
