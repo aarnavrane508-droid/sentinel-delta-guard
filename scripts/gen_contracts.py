@@ -95,8 +95,8 @@ def golden() -> list[dict]:
                       t0 - a.get("age", 0), t0)
         snap = MarketSnapshot("BTCUSD", 50_000.0, "golden", 0.001, reg, book, 0.01, t0, False, 0.005)
         rets = [x.ret for x in trades]
-        mu = sum(rets) / len(rets)
-        sd = (sum((r - mu) ** 2 for r in rets) / (len(rets) - 1)) ** 0.5
+        from sentinel_core.stats import mean as _mean, stdev as _stdev  # noqa: PLC0415
+        mu, sd = _mean(rets), _stdev(rets)
         track = TrackRecord("ema_21_55", "EMA 21/55 crossover", trades, extra.get("mu0", mu), sd)
         acct = AccountState("acct", extra.get("equity", 10_000.0), 2.0, extra.get("slip", 10.0),
                             frozenset({alert.alert_id}) if extra.get("dup") else frozenset())

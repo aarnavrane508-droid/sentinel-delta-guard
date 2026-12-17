@@ -29,7 +29,9 @@ class CellEstimate:
 
 
 def mean(xs: Sequence[float]) -> float:
-    return sum(xs) / len(xs) if xs else 0.0
+    """Exactly-rounded mean (math.fsum), so results are bit-identical across Python versions
+    (Python 3.12 changed the built-in sum() of floats)."""
+    return math.fsum(xs) / len(xs) if xs else 0.0
 
 
 def stdev(xs: Sequence[float]) -> float:
@@ -37,7 +39,7 @@ def stdev(xs: Sequence[float]) -> float:
     if n < 2:
         return 0.0
     m = mean(xs)
-    return math.sqrt(sum((x - m) ** 2 for x in xs) / (n - 1))
+    return math.sqrt(math.fsum((x - m) ** 2 for x in xs) / (n - 1))
 
 
 def shrink(n: int, cell_mean: float, overall_mean: float, k: float) -> float:
@@ -113,7 +115,7 @@ def ewma_sigma(returns: Sequence[float], lam: float) -> float:
     if not returns:
         return 0.0
     seed = returns[: min(24, len(returns))]
-    var = sum(r * r for r in seed) / len(seed)
+    var = math.fsum(r * r for r in seed) / len(seed)
     for r in returns:
         var = lam * var + (1 - lam) * r * r
     return math.sqrt(var)
