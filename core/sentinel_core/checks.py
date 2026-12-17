@@ -131,7 +131,7 @@ def check_slippage(alert: Alert, m: MarketSnapshot, acct: AccountState) -> Check
     bps, depth, avg = stats.walk_book(m.book, alert.side, alert.size)
     limit = acct.max_slippage_bps
     cap = stats.max_size_within_slippage(m.book, alert.side, limit, alert.size)
-    ok = bps is not None and bps <= limit
+    ok = bps is not None and bps <= limit + 1e-9
     spr = stats.spread_bps(m.book)
     book_side = "ask" if alert.side == "buy" else "bid"
     return CheckResult(

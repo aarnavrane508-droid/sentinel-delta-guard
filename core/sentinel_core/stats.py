@@ -155,7 +155,7 @@ def max_size_within_slippage(book: OrderBook, side: str, max_bps: float, upto: i
     while lo < hi:
         m = (lo + hi + 1) // 2
         bps, _, _ = walk_book(book, side, m)
-        if bps is not None and bps <= max_bps:
+        if bps is not None and bps <= max_bps + 1e-9:
             lo = m
         else:
             hi = m - 1

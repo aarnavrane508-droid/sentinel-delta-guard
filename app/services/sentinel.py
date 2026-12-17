@@ -334,6 +334,8 @@ class SentinelService:
         paths = self._paths()
         base = cohort_mod.simulate(paths, n_users, start_capital, exposure, churn_loss_pct, 10.0, 90, fee_rate_pct, seed)
         harsh = cohort_mod.simulate(paths, n_users, start_capital, exposure, harsh_churn_pct, 10.0, 90, fee_rate_pct, seed)
+        if "error" in base or "error" in harsh:
+            raise ServiceError("INSUFFICIENT_HISTORY", "Not enough Delta history to run the cohort model.", 503)
         return {"base": base, "harsh": harsh, "platform": cohort_mod.platform_scale(base, bot_users),
                 "label": "Simulated on real Delta price history; user behaviour is modelled (see ASSUMPTIONS.md)."}
 

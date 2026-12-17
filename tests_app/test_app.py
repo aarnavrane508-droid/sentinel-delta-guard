@@ -1,0 +1,206 @@
+"""API + adapter tests against the fake Delta exchange (no network)."""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.adapters.delta_http import DeltaHTTP, sign
+from app.main import create_app
+from app.services.sentinel import SentinelService
+from app.settings import TESTNET_URL, Settings
+
+from .fake_delta import KEY, SECRET, FakeDelta
+
+TOKEN = "t" * 32
+
+
+def make_client(tmp_path, keys=True, fake=None, **kw):
+    fake = fake or FakeDelta()
+    s = Settings(delta_api_key=KEY if keys else "", delta_api_secret=SECRET if keys else "", webhook_token=TOKEN,
+                 db_path=str(tmp_path / "t.db"), history_days=700, data_cache_dir=str(tmp_path / "cache"), **kw)
+    http = DeltaHTTP(TESTNET_URL, s.delta_api_key, s.delta_api_secret, transport=fake.transport())
+    svc = SentinelService(s, http=http)
+    svc.warm()
+    return TestClient(create_app(svc, warm=False)), fake, svc
+
+
+@pytest.fixture(scope="module")
+def shared(tmp_path_factory):
+    return make_client(tmp_path_factory.mktemp("db"))
+
+
+def test_signature_matches_documented_prehash():
+    """Delta docs: signature = HMAC_SHA256(secret, method + timestamp + path + query_string + body), hex.
+    The docs' own example output (ad767fea...) does not reproduce from its inputs; we pin the documented
+    message format and the value HMAC-SHA256 produces for it (verified with openssl)."""
+    secret = "7b6f39dcf660ec1c7c664f612c60410a2bd0c258416b498bf0311f94228f"
+    got = sign(secret, "GET", "1542110948", "/v2/orders", "?product_id=1&state=open")
+    assert got == "4e38dda3e6477092f360ba70399266d8145630b22bcc34c0ec7f804d5746877a"
+    assert got == hmac.new(secret.encode(), b"GET1542110948/v2/orders?product_id=1&state=open", hashlib.sha256).hexdigest()
+
+
+def test_health_and_status_hide_secrets(shared):
+    c, _, _ = shared
+    assert c.get("/health").json()["ok"]
+    body = c.get("/api/v1/status").text
+    assert SECRET not in body and KEY not in body and TOKEN not in body
+    assert c.get("/api/v1/status").headers["x-content-type-options"] == "nosniff"
+
+
+def test_check_validates_input(shared):
+    c, _, _ = shared
+    r = c.post("/api/v1/check", json={"symbol": "DOGEUSD"})
+    assert r.status_code == 422 and r.json()["error"]["code"] == "INPUT_INVALID"
+    assert c.post("/api/v1/check", json={"size": 0}).status_code == 422
+    assert c.post("/api/v1/check", json={"evil": 1}).status_code == 422
+
+
+def test_different_inputs_different_decisions(shared):
+    c, _, _ = shared
+    a = c.post("/api/v1/check", json={"size": 1, "leverage": 2, "equity_usd": 100000, "risk_pct": 5}).json()
+    b = c.post("/api/v1/check", json={"size": 450, "leverage": 150, "equity_usd": 100}).json()
+    st = lambda d, cid: next(c["status"] for c in d["checks"] if c["id"] == cid)  # noqa: E731
+    assert st(a, "risk") == "pass" and st(b, "risk") == "warn"
+    assert st(a, "liq") == "pass" and st(b, "liq") == "warn"
+    assert b["approved"]["size"] <= 450
+    cap = c.post("/api/v1/check", json={"size": 5000}).json()
+    assert cap["action"] == "BLOCK" and "INPUT_INVALID" in cap["reason_codes"]
+    # resize-only keeps a minimum order, so the headline differs too
+    ra = c.post("/api/v1/check", json={"size": 1, "leverage": 2, "equity_usd": 100000, "mode": "resize_only"}).json()
+    rb = c.post("/api/v1/check", json={"size": 450, "leverage": 150, "equity_usd": 100, "mode": "resize_only"}).json()
+    assert (ra["approved"]["size"], ra["approved"]["leverage"]) != (rb["approved"]["size"], rb["approved"]["leverage"])
+
+
+def test_execute_sends_signed_order_and_is_idempotent(tmp_path):
+    c, fake, _ = make_client(tmp_path)
+    d = c.post("/api/v1/check", json={"size": 2, "leverage": 2, "mode": "observe", "alert_id": "x1"}).json()
+    assert d["action"] == "ALLOW"
+    r1 = c.post("/api/v1/execute", json={"decision_id": d["decision_id"]})
+    assert r1.status_code == 200, r1.text
+    assert r1.json()["order"]["order"]["state"] == "closed"
+    r2 = c.post("/api/v1/execute", json={"decision_id": d["decision_id"]})
+    assert r2.json()["idempotent"] is True
+    assert len(fake.orders) == 1 and fake.orders[0]["size"] <= 2 and fake.orders[0]["reduce_only"] is False
+
+
+def test_block_is_never_sent(tmp_path):
+    c, fake, _ = make_client(tmp_path)
+    c.post("/api/v1/controls", json={"kill_switch": True})
+    d = c.post("/api/v1/check", json={"size": 1, "leverage": 2}).json()
+    assert d["action"] == "BLOCK" and "KILL_SWITCH_ACTIVE" in d["reason_codes"]
+    r = c.post("/api/v1/execute", json={"decision_id": d["decision_id"]})
+    assert r.status_code == 409 and fake.orders == []
+
+
+def test_hedge_is_reduce_only_end_to_end(tmp_path):
+    c, fake, _ = make_client(tmp_path)
+    fake.position["BTCUSD"] = 400
+    p = c.post("/api/v1/protect", json={"size": 400, "risk_budget_usd": 20, "use_live_position": True}).json()
+    assert p["action"] == "HEDGE" and p["hedge"]["reduce_only"] is True
+    r = c.post("/api/v1/hedge", json={"plan_id": p["plan_id"]})
+    assert r.status_code == 200, r.text
+    assert fake.orders[-1]["reduce_only"] is True and fake.orders[-1]["side"] == "sell"
+    assert 0 <= fake.position["BTCUSD"] < 400
+
+
+def test_ip_whitelist_error_is_explained(tmp_path):
+    c, fake, _ = make_client(tmp_path, fake=FakeDelta(reject_code="ip_not_whitelisted_for_api_key"))
+    d = c.post("/api/v1/check", json={"size": 1, "leverage": 2, "mode": "observe"}).json()
+    r = c.post("/api/v1/execute", json={"decision_id": d["decision_id"]})
+    assert r.status_code == 502 and "whitelist" in r.json()["error"]["message"].lower()
+
+
+def test_no_key_gives_clear_error(tmp_path):
+    c, _, _ = make_client(tmp_path, keys=False)
+    d = c.post("/api/v1/check", json={"size": 1, "leverage": 2, "mode": "observe"}).json()
+    r = c.post("/api/v1/execute", json={"decision_id": d["decision_id"]})
+    assert r.json()["error"]["code"] == "NO_API_KEY"
+
+
+def test_fail_closed_when_live_data_down(tmp_path):
+    c, fake, _ = make_client(tmp_path)
+    fake.fail_market = True
+    d = c.post("/api/v1/check", json={"size": 1, "leverage": 2, "mode": "observe"}).json()
+    assert d["action"] == "BLOCK" and d["fail_closed"] and "DATA_UNAVAILABLE" in d["reason_codes"]
+
+
+def test_webhook_auth_and_idempotency(tmp_path):
+    c, _, _ = make_client(tmp_path)
+    alert = {"symbol": "BTCUSD.P", "side": "buy", "qty": "1", "trigger_time": "2026-12-17T10:00:00Z", "strategy": "ema_21_55"}
+    assert c.post("/webhook/wrong", json=alert).status_code == 403
+    # stale trigger_time -> BLOCK, still logged
+    r = c.post(f"/webhook/{TOKEN}", json=alert)
+    assert r.status_code == 200 and r.json()["action"] == "BLOCK"
+    fresh = dict(alert, trigger_time=str(int(time.time())), alert_id="tv-1", mode="observe")
+    r1 = c.post(f"/webhook/{TOKEN}", json=fresh).json()
+    r2 = c.post(f"/webhook/{TOKEN}", json=fresh).json()
+    assert "ALERT_DUPLICATE" in r2["reason_codes"] and r2["action"] == "BLOCK"
+    assert r1["decision_id"] != r2["decision_id"]
+    assert c.post(f"/webhook/{TOKEN}", content=b"x" * 9000, headers={"content-type": "application/json"}).status_code == 413
+    bad = c.post(f"/webhook/{TOKEN}", json={"symbol": "BTCUSD", "side": "buy", "qty": "1", "strategy": "nope"})
+    assert bad.status_code == 400
+
+
+def test_webhook_mode_can_only_tighten(tmp_path):
+    c, _, _ = make_client(tmp_path)
+    c.post("/api/v1/controls", json={"webhook_mode": "full"})
+    r = c.post(f"/webhook/{TOKEN}", json={"symbol": "BTCUSD", "side": "buy", "qty": "1", "strategy": "ema_21_55",
+                                          "trigger_time": str(int(time.time())), "mode": "observe"}).json()
+    assert r["mode"] == "full"
+
+
+def test_webhook_hmac(tmp_path):
+    c, _, _ = make_client(tmp_path, webhook_hmac_secret="hs")
+    body = b'{"symbol":"BTCUSD","side":"buy","qty":"1","strategy":"ema_21_55"}'
+    assert c.post(f"/webhook/{TOKEN}", content=body).status_code == 401
+    ts = str(int(time.time()))
+    sig = hmac.new(b"hs", ts.encode() + b"." + body, hashlib.sha256).hexdigest()
+    ok = c.post(f"/webhook/{TOKEN}", content=body, headers={"x-sentinel-signature": sig, "x-sentinel-timestamp": ts})
+    assert ok.status_code == 200
+    old = str(int(time.time()) - 3600)
+    sig_old = hmac.new(b"hs", old.encode() + b"." + body, hashlib.sha256).hexdigest()
+    assert c.post(f"/webhook/{TOKEN}", content=body,
+                  headers={"x-sentinel-signature": sig_old, "x-sentinel-timestamp": old}).status_code == 401
+
+
+def test_value_replay_radar_explain_log(shared):
+    c, _, _ = shared
+    v = c.post("/api/v1/value", json={"n_users": 200}).json()
+    assert 0 <= v["base"]["with"]["survival_90d_pct"] <= 100
+    v2 = c.post("/api/v1/value", json={"n_users": 200, "churn_loss_pct": 20}).json()
+    assert v2["base"]["without"]["survival_90d_pct"] != v["base"]["without"]["survival_90d_pct"]
+    r = c.post("/api/v1/replay", json={}).json()
+    assert r["evaluated"] > 0
+    rad = c.get("/api/v1/radar?seed=3").json()
+    assert rad["simulated"] and sum(rad["actions"].values()) == rad["n_orders"]
+    d = c.post("/api/v1/check", json={"size": 3}).json()
+    e = c.post("/api/v1/explain", json={"decision_id": d["decision_id"], "lang": "hi"}).json()
+    assert e["source"] == "rule-based" and e["text"]
+    assert any(x["kind"] == "decision" for x in c.get("/api/v1/log").json())
+    stored = c.get(f"/api/v1/decisions/{d['decision_id']}").json()
+    assert stored["inputs"]["config"]["version"] and stored["config_version"]
+
+
+def test_swap_adapters_same_decision(tmp_path):
+    """Swap test: the unchanged engine gives the same decision through Delta adapters and in-memory fakes."""
+    from sentinel_core import GuardMode, decide
+    from sentinel_core.testing import BundleHistory, BundleMarket, StaticAccounts
+    from sentinel_core.types import Alert
+    _, _, svc = make_client(tmp_path)
+    b = svc.registry.bundle("BTCUSD", "ema_21_55")
+    ts = b.candles.index[-200].isoformat()
+    now = time.time()
+    alert = Alert("swap", "acct", "BTCUSD", "buy", 5, 10, "ema_21_55", now, now)
+    acct = StaticAccounts(5000, 2).account_state("acct")
+    as_of = b.candles.index[-200].timestamp()
+    d1 = decide(alert, svc.market.snapshot("BTCUSD", now, 1.0, ts), svc.registry.track_record("BTCUSD", "ema_21_55", as_of),
+                acct, svc.cfg, GuardMode.FULL)
+    mem_m = BundleMarket({"BTCUSD": b}, {"BTCUSD": 0.001})
+    mem_h = BundleHistory({("BTCUSD", "ema_21_55"): b})
+    d2 = decide(alert, mem_m.snapshot("BTCUSD", now, 1.0, ts), mem_h.track_record("BTCUSD", "ema_21_55", as_of),
+                acct, svc.cfg, GuardMode.FULL)
+    assert (d1.action, d1.approved.size, d1.reason_codes) == (d2.action, d2.approved.size, d2.reason_codes)
