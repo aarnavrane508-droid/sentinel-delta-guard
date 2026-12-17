@@ -72,7 +72,6 @@ Web UI  ─────▶ /api/v1/*  ────────────┼─
 - A Demo-account key works only on testnet, and only from whitelisted **Indian IPs**.
 - Delta's own docs have a signature example that does not reproduce from its inputs. We test the documented prehash format instead (see `docs/`).
 
-## Run it locally
 ```bash
 python -m pip install -e core -r requirements-dev.txt
 cp .env.example .env          # fill in your Delta Demo-account key; .env is gitignored
