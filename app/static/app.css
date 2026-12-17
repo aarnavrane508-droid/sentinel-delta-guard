@@ -719,3 +719,9 @@ table.log th.r, table.log td.r { text-align: right; }
 .l-word path:nth-child(8) { animation-delay: .6s; }
 @media (prefers-reduced-motion: reduce) { .l-word .draw { stroke-dashoffset: 0; } }
 .logo .wordmark-svg { height: 23px; }
+/* final wordmark (filled): nav height, landing reveal */
+.logo .wordmark-svg { height: 17px; }
+.l-word { width: min(720px, 84vw); animation: wordIn 1.1s var(--spring) .15s both; }
+@keyframes wordIn { from { clip-path: inset(0 100% 0 0); opacity: .2; } to { clip-path: inset(0 0 0 0); opacity: 1; } }
+.l-title { margin-bottom: 22px; }
+@media (prefers-reduced-motion: reduce) { .l-word { animation: none; } }
