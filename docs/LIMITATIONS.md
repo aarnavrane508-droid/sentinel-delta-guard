@@ -22,6 +22,8 @@
 
 - **The web API has no user login.** Anyone who can reach the server can run checks, send *testnet* orders, toggle the kill switch or change the webhook mode. This is deliberate for judging; for any wider exposure, put the UI and `/api/v1` behind an access gate (reverse-proxy basic auth or SSO) and leave only `/webhook/{token}` public. Orders are always capped by `MAX_ORDER_CONTRACTS`, and one alert can never produce two orders.
 
+- **Night Watch** approximates liquidation as isolated margin with 0.5% maintenance when replaying history (live mode uses Delta's own liquidation price). Replay fills hedges at the hourly close and stops at the stop price, so intrabar gaps can be worse. VaR is normal-parametric EWMA. The live loop runs in the server process (every 30 s), so it stops if the server stops.
+
 ## Environment
 - Orders go to Delta's **testnet** (Demo account) by default. A Demo key only works on testnet, and Delta accepts trading keys only from **whitelisted Indian IPs**, so the host's IP must be on the key's whitelist.
 - Market data comes from production public endpoints and is subject to Delta's rate limits (20,000 weight per 5 minutes per IP).

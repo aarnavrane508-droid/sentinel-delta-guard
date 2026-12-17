@@ -128,3 +128,26 @@ class OverrideIn(Strict):
     decision_id: str = Field(..., max_length=40, pattern=r"^d_[0-9a-f]{16}$")
     acknowledgement: str = Field(..., max_length=20)
     reason: str = Field("", max_length=300)
+
+
+class WatchConfigIn(Strict):
+    enabled: bool | None = None
+    mode: Literal["alert", "prepare", "auto"] | None = None
+    loss_budget_usd: float | None = Field(None, gt=0, le=10_000_000)
+    min_liq_moves: float | None = Field(None, ge=0.5, le=10)
+    horizon_h: float | None = Field(None, ge=1, le=48)
+
+
+class WatchActIn(Strict):
+    action_id: str = Field(..., max_length=20, pattern=r"^w_[0-9a-f]{12}$")
+
+
+class WatchReplayIn(Strict):
+    symbol: Symbol = "BTCUSD"
+    start: str = Field(..., max_length=40)
+    side: Literal["long", "short"] = "long"
+    size: int = Field(100, ge=1, le=100_000)
+    leverage: float = Field(10, ge=1, le=100)
+    loss_budget_usd: float = Field(100, gt=0, le=10_000_000)
+    min_liq_moves: float = Field(2.0, ge=0.5, le=10)
+    hours: int = Field(24, ge=2, le=72)

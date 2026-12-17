@@ -73,6 +73,8 @@ class SentinelService:
         self.gateway = DeltaOrderGateway(self.http, settings.max_order_contracts)
         self.guard = PreTradeGuard(self.market, self.registry, self.accounts, self.store, WallClock(), self.cfg, self.sink)
         self.executor = OrderExecutor(self.gateway, self.store, self.sink)
+        from .nightwatch import NightWatch
+        self.watch = NightWatch(self)
         self.explainer = AnthropicExplainer(settings.llm_api_key, settings.llm_model) if settings.llm_api_key \
             else RuleBasedExplainer()
         self._recent: OrderedDict[str, Decision] = OrderedDict()

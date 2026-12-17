@@ -773,6 +773,163 @@
         },
         "title": "ValueIn",
         "type": "object"
+      },
+      "WatchActIn": {
+        "additionalProperties": false,
+        "properties": {
+          "action_id": {
+            "maxLength": 20,
+            "pattern": "^w_[0-9a-f]{12}$",
+            "title": "Action Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "action_id"
+        ],
+        "title": "WatchActIn",
+        "type": "object"
+      },
+      "WatchConfigIn": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "horizon_h": {
+            "anyOf": [
+              {
+                "maximum": 48.0,
+                "minimum": 1.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Horizon H"
+          },
+          "loss_budget_usd": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10000000.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Loss Budget Usd"
+          },
+          "min_liq_moves": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.5,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Liq Moves"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "alert",
+                  "prepare",
+                  "auto"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          }
+        },
+        "title": "WatchConfigIn",
+        "type": "object"
+      },
+      "WatchReplayIn": {
+        "additionalProperties": false,
+        "properties": {
+          "hours": {
+            "default": 24,
+            "maximum": 72.0,
+            "minimum": 2.0,
+            "title": "Hours",
+            "type": "integer"
+          },
+          "leverage": {
+            "default": 10,
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Leverage",
+            "type": "number"
+          },
+          "loss_budget_usd": {
+            "default": 100,
+            "exclusiveMinimum": 0.0,
+            "maximum": 10000000.0,
+            "title": "Loss Budget Usd",
+            "type": "number"
+          },
+          "min_liq_moves": {
+            "default": 2.0,
+            "maximum": 10.0,
+            "minimum": 0.5,
+            "title": "Min Liq Moves",
+            "type": "number"
+          },
+          "side": {
+            "default": "long",
+            "enum": [
+              "long",
+              "short"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "size": {
+            "default": 100,
+            "maximum": 100000.0,
+            "minimum": 1.0,
+            "title": "Size",
+            "type": "integer"
+          },
+          "start": {
+            "maxLength": 40,
+            "title": "Start",
+            "type": "string"
+          },
+          "symbol": {
+            "default": "BTCUSD",
+            "enum": [
+              "BTCUSD",
+              "ETHUSD"
+            ],
+            "title": "Symbol",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start"
+        ],
+        "title": "WatchReplayIn",
+        "type": "object"
       }
     }
   },
@@ -1936,6 +2093,336 @@
           }
         },
         "summary": "Value",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/watch": {
+      "get": {
+        "operationId": "watch_status_api_v1_watch_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Watch Status Api V1 Watch Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Watch Status",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/watch/act": {
+      "post": {
+        "operationId": "watch_act_api_v1_watch_act_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchActIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Watch Act Api V1 Watch Act Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Watch Act",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/watch/brief": {
+      "get": {
+        "operationId": "watch_brief_api_v1_watch_brief_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "hours",
+            "required": false,
+            "schema": {
+              "default": 12.0,
+              "title": "Hours",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "title": "Lang",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Watch Brief Api V1 Watch Brief Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Watch Brief",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/watch/config": {
+      "post": {
+        "operationId": "watch_config_api_v1_watch_config_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchConfigIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Watch Config Api V1 Watch Config Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Watch Config",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/watch/nights/{symbol}": {
+      "get": {
+        "operationId": "watch_nights_api_v1_watch_nights__symbol__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "enum": [
+                "BTCUSD",
+                "ETHUSD"
+              ],
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Watch Nights Api V1 Watch Nights  Symbol  Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Watch Nights",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/watch/replay": {
+      "post": {
+        "operationId": "watch_replay_api_v1_watch_replay_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WatchReplayIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Watch Replay Api V1 Watch Replay Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Watch Replay",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/watch/study/{symbol}": {
+      "get": {
+        "operationId": "watch_study_api_v1_watch_study__symbol__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "symbol",
+            "required": true,
+            "schema": {
+              "enum": [
+                "BTCUSD",
+                "ETHUSD"
+              ],
+              "title": "Symbol",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Watch Study Api V1 Watch Study  Symbol  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Watch Study",
+        "tags": [
+          "sentinel v1"
+        ]
+      }
+    },
+    "/api/v1/watch/tick": {
+      "post": {
+        "description": "Check now (also what the background loop runs every 30 s).",
+        "operationId": "watch_tick_api_v1_watch_tick_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Watch Tick Api V1 Watch Tick Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Watch Tick",
         "tags": [
           "sentinel v1"
         ]

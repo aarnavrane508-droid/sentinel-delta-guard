@@ -323,3 +323,45 @@ def test_quote_and_beta_scanner(shared):
     s = c.get("/api/v1/beta/scanner").json()
     assert s["count"] == 2 and all(r["safe_leverage"] >= 1 for r in s["rows"]) and s["method"]["volatility"]
     assert c.get("/api/v1/quote/DOGEUSD").status_code == 422
+
+
+def test_night_watch_prepare_then_act_is_reduce_only(tmp_path):
+    c, fake, svc = make_client(tmp_path)
+    fake.position["BTCUSD"] = 400
+    c.post("/api/v1/watch/config", json={"mode": "prepare", "loss_budget_usd": 5})
+    t = c.post("/api/v1/watch/tick").json()
+    assert t["BTCUSD"]["action"] in ("HEDGE", "STOP") and t["ETHUSD"]["action"] == "NONE"
+    st = c.get("/api/v1/watch").json()
+    assert st["pending"] and st["events"] and fake.orders == []            # prepare mode sends nothing by itself
+    aid = next(iter(st["pending"]))
+    r = c.post("/api/v1/watch/act", json={"action_id": aid})
+    assert r.status_code == 200, r.text
+    assert c.post("/api/v1/watch/act", json={"action_id": aid}).status_code == 404   # one click, one action
+    if fake.orders:
+        assert all(o["reduce_only"] for o in fake.orders) and 0 <= fake.position["BTCUSD"] < 400
+    else:
+        assert "BTCUSD" in fake.brackets
+
+
+def test_night_watch_auto_and_brief(tmp_path):
+    c, fake, svc = make_client(tmp_path)
+    fake.position["BTCUSD"] = -400
+    c.post("/api/v1/watch/config", json={"mode": "auto", "loss_budget_usd": 5, "min_liq_moves": 0.5})
+    c.post("/api/v1/watch/tick")
+    assert fake.orders and all(o["reduce_only"] and o["side"] == "buy" for o in fake.orders)
+    assert -400 < fake.position["BTCUSD"] <= 0
+    b = c.get("/api/v1/watch/brief?hours=1&lang=hinglish").json()
+    assert b["counts"]["actions"] >= 1 and "Night Watch" in b["text"]
+    assert c.post("/api/v1/watch/config", json={"mode": "yolo"}).status_code == 422
+
+
+def test_night_watch_replay_and_study(shared):
+    c, _, _ = shared
+    nights = c.get("/api/v1/watch/nights/BTCUSD").json()
+    assert nights and nights[0]["key"] == "last_24h"
+    r = c.post("/api/v1/watch/replay", json={"start": nights[-1]["start"], "size": 100, "leverage": 20, "loss_budget_usd": 50}).json()
+    assert r["prices"] and r["timeline"] and "without" in r and "saved_usd" in r
+    r2 = c.post("/api/v1/watch/replay", json={"start": nights[-1]["start"], "size": 100, "leverage": 2, "loss_budget_usd": 5000}).json()
+    assert (r["with"], r["without"]) != (r2["with"], r2["without"])
+    s = c.get("/api/v1/watch/study/BTCUSD").json()
+    assert s["rows"] and s["total"]["nights"] > 0

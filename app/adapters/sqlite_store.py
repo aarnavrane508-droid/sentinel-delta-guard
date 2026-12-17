@@ -212,6 +212,12 @@ class SQLiteStore:
         q = f"SELECT * FROM order_intents WHERE intent_id IN ({marks})"  # noqa: S608 - only "?" placeholders interpolated
         return {r["intent_id"]: _row(r, ("payload_json", "result_json")) for r in self._conn().execute(q, ids).fetchall()}
 
+    def watch_events(self, limit: int = 50, since: float = 0.0) -> list[dict[str, Any]]:
+        rows = self._conn().execute("SELECT id, ts, event, payload_json FROM events WHERE event LIKE 'watch.%' AND ts>=? "
+                                    "ORDER BY id DESC LIMIT ?", (since, limit)).fetchall()
+        return [{"id": r["id"], "time": r["ts"], "event": r["event"], "payload": json.loads(r["payload_json"] or "{}")}
+                for r in rows]
+
     def get_setting(self, key: str, default: Any = None) -> Any:
         r = self._conn().execute("SELECT value_json FROM settings WHERE key=?", (key,)).fetchone()
         return json.loads(r[0]) if r else default

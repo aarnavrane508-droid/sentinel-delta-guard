@@ -38,6 +38,8 @@ def create_app(service: SentinelService | None = None, warm: bool = True) -> Fas
     async def lifespan(_: FastAPI):  # type: ignore[no-untyped-def]
         if warm:
             threading.Thread(target=svc.warm, daemon=True, name="warmup").start()
+            if svc.watch.config().get("enabled"):
+                svc.watch.start()
         log.info("sentinel started", extra={"event": "startup"})
         yield
 

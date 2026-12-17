@@ -10,7 +10,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from ..services.sentinel import SentinelService, ServiceError
 from .schemas import (
-    CancelIn, ChaosIn, CheckIn, ClosePositionIn, OverrideIn, PositionBracketIn, SimulateWebhookIn, ContractIn, ControlsIn, ExecuteIn, ExplainIn, HedgeIn, ProtectIn, ReplayIn, StrategyKey, Symbol,
+    CancelIn, ChaosIn, CheckIn, ClosePositionIn, OverrideIn, WatchActIn, WatchConfigIn, WatchReplayIn, PositionBracketIn, SimulateWebhookIn, ContractIn, ControlsIn, ExecuteIn, ExplainIn, HedgeIn, ProtectIn, ReplayIn, StrategyKey, Symbol,
     ValueIn,
 )
 from .security import MAX_WEBHOOK_BYTES, RateLimiter, hmac_ok, token_ok
@@ -74,6 +74,54 @@ def build_router(svc: SentinelService) -> tuple[APIRouter, APIRouter]:
     @v1.get("/journal")
     def journal() -> dict[str, Any]:
         return svc.journal()
+
+    # ---- Night Watch
+    @v1.get("/watch")
+    def watch_status() -> dict[str, Any]:
+        return svc.watch.status()
+
+    @v1.post("/watch/config")
+    def watch_config(body: WatchConfigIn) -> dict[str, Any]:
+        try:
+            return svc.watch.set_config(**body.model_dump())
+        except ValueError as e:
+            raise ServiceError("INPUT_INVALID", str(e)) from e
+
+    @v1.post("/watch/tick")
+    def watch_tick() -> dict[str, Any]:
+        """Check now (also what the background loop runs every 30 s)."""
+        try:
+            return svc.watch.tick()
+        except ValueError as e:
+            raise ServiceError("NO_API_KEY", str(e)) from e
+
+    @v1.post("/watch/act")
+    def watch_act(body: WatchActIn) -> dict[str, Any]:
+        try:
+            return svc.watch.act(body.action_id)
+        except KeyError as e:
+            raise ServiceError("NOT_FOUND", str(e.args[0]), 404) from e
+        except ValueError as e:
+            raise ServiceError("POSITION_CHANGED", str(e), 409) from e
+
+    @v1.get("/watch/brief")
+    def watch_brief(hours: float = 12.0, lang: str = "en") -> dict[str, Any]:
+        return svc.watch.brief(max(1.0, min(hours, 168.0)), lang)
+
+    @v1.get("/watch/nights/{symbol}")
+    def watch_nights(symbol: Symbol) -> list[dict[str, Any]]:
+        return svc.watch.nights(symbol)
+
+    @v1.post("/watch/replay")
+    def watch_replay(body: WatchReplayIn) -> dict[str, Any]:
+        try:
+            return svc.watch.replay(**body.model_dump())
+        except ValueError as e:
+            raise ServiceError("INPUT_INVALID", str(e)) from e
+
+    @v1.get("/watch/study/{symbol}")
+    def watch_study(symbol: Symbol) -> dict[str, Any]:
+        return svc.watch.study(symbol)
 
     @v1.get("/account")
     def account() -> dict[str, Any]:

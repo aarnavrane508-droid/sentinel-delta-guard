@@ -131,7 +131,9 @@ class FakeDelta:
         if p == "/v2/wallet/balances":
             return self._ok([{"asset_symbol": "USD", "balance": "1000", "available_balance": "900"}])
         if p == "/v2/positions/margined":
-            return self._ok([{"product_symbol": s, "size": v, "entry_price": "100", "liquidation_price": "50"}
+            mk = {s: float(self.frames[s]["close"].iloc[-1]) for s in self.position}
+            return self._ok([{"product_symbol": s, "size": v, "entry_price": str(mk[s]),
+                              "liquidation_price": str(mk[s] * (0.5 if v > 0 else 1.5))}
                              for s, v in self.position.items() if v])
         if p.startswith("/v2/orders/client_order_id/"):
             cid = p.rsplit("/", 1)[-1]

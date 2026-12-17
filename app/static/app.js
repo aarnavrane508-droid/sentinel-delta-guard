@@ -456,8 +456,180 @@ async function loadLanding() {
 }
 window.addEventListener("resize", debounce(() => { if (document.body.classList.contains("is-landing") && state.tickersData) { $("#lMosaic").dataset.n = ""; renderMosaic(state.tickersData); } }, 200));
 
+
+/* ── Night Watch ─────────────────────────────────────────────────────────────── */
+state.nw = { briefH: 12, timer: 0, side: "long", nightsFor: null };
+const NW_GLYPH = { HOLD: "✓", ALERT: "!", HEDGE: "◆", STOP: "■", NONE: "–", STOPPED: "■", LIQUIDATED: "✕", SENT: "↗", CONFIG: "⚙" };
+const tShort = (sec) => new Date(sec * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+function nwSegSet(id, attr, val) { $$(`#${id} button`).forEach((b) => { const on = b.dataset[attr] === String(val); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); }); }
+
+function renderNwSymbol(v, pending) {
+  const tag = `<span class="tag ${esc(v.action)}">${NW_GLYPH[v.action] || ""} ${esc(v.action === "NONE" ? "No position" : v.action)}</span>`;
+  if (v.action === "NONE") return `<div class="nw-sym"><div class="nw-sym-h"><b>${esc(v.symbol)}</b>${tag}</div><p class="nw-reason">No open ${esc(v.symbol)} position on your Delta account. Mark ${fmt(v.mark, v.mark < 100 ? 3 : 1)}.</p></div>`;
+  const vr = Math.min(100, v.var95_usd / v.loss_budget_usd * 100);
+  const lr = v.liq_moves === null ? null : Math.max(0, Math.min(100, v.min_liq_moves / Math.max(v.liq_moves, 0.01) * 100));
+  const cls = (x) => (x >= 100 ? "bad" : x >= 80 ? "warn" : "");
+  const pend = Object.entries(pending || {}).find(([, p]) => p.symbol === v.symbol);
+  return `<div class="nw-sym">
+    <div class="nw-sym-h"><b>${esc(v.symbol)}</b>${tag}</div>
+    <div class="nw-pos"><span class="${v.size > 0 ? "long" : "short"}">${v.size > 0 ? "+" : ""}${v.size} ${v.size > 0 ? "long" : "short"}</span> · entry ${v.entry ? fmt(v.entry, 2) : "—"} · mark ${fmt(v.mark, v.mark < 100 ? 3 : 1)} · σ ${fmt(v.sigma_h_pct, 2)}%/h</div>
+    <div class="nw-meter"><div class="top"><span>Possible loss, next ${esc(v.horizon_h)}h</span><span><b>${usd(v.var95_usd, 2)}</b> of ${usd(v.loss_budget_usd, 0)}</span></div>
+      <div class="nw-bar ${cls(vr)}"><i style="--w:${vr}%"></i></div></div>
+    ${lr === null ? "" : `<div class="nw-meter"><div class="top"><span>Liquidation at ${fmt(v.liq_price, 2)}</span><span><b>${fmt(v.liq_moves, 1)}</b> moves away · need ${esc(v.min_liq_moves)}</span></div>
+      <div class="nw-bar ${cls(lr)}"><i style="--w:${lr}%"></i></div></div>`}
+    <p class="nw-reason">${esc(v.reason)}</p>
+    ${pend ? `<div class="nw-prop"><span><b>Ready:</b> ${esc(pend[1].text)}</span><button type="button" class="btn small hedge" data-nwact="${esc(pend[0])}">Send to Delta</button></div>`
+      : (v.proposal ? `<div class="nw-prop"><span>${esc(v.proposal.text)}</span></div>` : "")}
+  </div>`;
+}
+function nwEventText(e) {
+  const p = e.payload || {}, kind = (e.event || "").replace("watch.", "").toUpperCase();
+  if (kind === "CONFIG") return `Settings: ${p.config.enabled ? "on" : "off"}, ${esc(p.config.mode)}, max loss ${usd(p.config.loss_budget_usd)}, buffer ${esc(p.config.min_liq_moves)} moves.`;
+  if (kind === "SENT") return `<b>Sent to Delta</b>: ${esc(p.proposal ? p.proposal.text : "")}${p.result && p.result.delta_order_id ? " · #" + esc(p.result.delta_order_id) : ""}`;
+  const st = p.status ? ` <b>${esc(p.status)}</b>` : "";
+  const res = p.result && p.result.delta_order_id ? ` · Delta #${esc(p.result.delta_order_id)}` : (p.error ? ` · ${esc(p.error)}` : "");
+  return `${esc(p.symbol || "")}: ${esc(p.reason || "")}${st}${res}`;
+}
+function renderNwEvents(list, el) {
+  el.innerHTML = list.length ? list.map((e) => { const k = (e.event || "").replace("watch.", "").toUpperCase();
+    return `<li><time>${tShort(e.time)}</time><span class="tag ${esc(k)}">${NW_GLYPH[k] || ""} ${esc(k)}</span><span class="t">${nwEventText(e)}</span></li>`; }).join("")
+    : `<li class="muted small">No events yet.</li>`;
+}
+async function loadNw() {
+  try {
+    const st = await api("/api/v1/watch");
+    const c = st.config;
+    nwSegSet("nwOn", "on", c.enabled ? 1 : 0); nwSegSet("nwMode", "mode", c.mode);
+    if (document.activeElement && !document.activeElement.closest(".nw-controls")) {
+      $("#nwBudget").value = c.loss_budget_usd; $("#nwLiq").value = c.min_liq_moves; $("#nwHorizon").value = c.horizon_h;
+    }
+    document.body.classList.toggle("nw-on", !!c.enabled);
+    const syms = Object.values(st.symbols || {});
+    if (syms.length) $("#nwLive").innerHTML = syms.map((v) => renderNwSymbol(v, st.pending)).join("");
+    $("#nwMeta").textContent = st.last_error ? "Last check failed: " + st.last_error
+      : c.enabled ? `On · ${c.mode === "auto" ? "auto-protect" : c.mode === "prepare" ? "prepares orders for you" : "alerts only"} · checked ${st.last_tick ? tShort(st.last_tick) : "—"} · every 30 s`
+      : "Off. Turn it on to guard your Delta positions every 30 seconds.";
+    renderNwEvents(st.events || [], $("#nwEvents"));
+  } catch (e) { $("#nwLive").innerHTML = errBox(e, "Night Watch unavailable"); }
+  loadNwBrief();
+}
+async function loadNwBrief() {
+  try {
+    const b = await api(`/api/v1/watch/brief?hours=${state.nw.briefH}&lang=${state.lang}`);
+    $("#nwBrief").textContent = b.text; if (state.lang === "hi") $("#nwBrief").setAttribute("lang", "hi"); else $("#nwBrief").removeAttribute("lang");
+    const k = b.counts;
+    $("#nwCounts").innerHTML = `<div>Events<b>${k.events}</b></div><div>Alerts<b>${k.alerts}</b></div><div>Risk actions<b>${k.actions}</b></div><div>Sent to Delta<b>${k.sent}</b></div>`;
+  } catch (e) { $("#nwBrief").textContent = e.message; }
+}
+async function nwSaveConfig(extra) {
+  const body = { loss_budget_usd: parseFloat($("#nwBudget").value) || 50, min_liq_moves: parseFloat($("#nwLiq").value) || 2,
+    horizon_h: parseFloat($("#nwHorizon").value) || 8, ...extra };
+  try { await api("/api/v1/watch/config", body); $("#nwSaved").textContent = "Saved"; setTimeout(() => { $("#nwSaved").textContent = ""; }, 1500); }
+  catch (e) { $("#nwSaved").textContent = e.message; }
+  loadNw();
+}
+async function nwCheckNow() {
+  const b = $("#nwCheck"); b.disabled = true; b.textContent = "Checking…";
+  try { await nwSaveConfig({}); await api("/api/v1/watch/tick", {}); } catch (e) { $("#nwLive").innerHTML = errBox(e, "Check failed"); }
+  b.disabled = false; b.textContent = "Check now"; loadNw();
+}
+
+/* replay */
+async function loadNwNights() {
+  if (state.nw.nightsFor === state.symbol) return;
+  try {
+    const n = await api("/api/v1/watch/nights/" + state.symbol);
+    $("#nwNight").innerHTML = n.map((x) => `<option value="${esc(x.start)}">${esc(x.label)} · ${esc(x.start.slice(0, 16).replace("T", " "))} UTC</option>`).join("");
+    const crash = n.find((x) => x.key === "flash_crash"); if (crash) $("#nwNight").value = crash.start;
+    state.nw.nightsFor = state.symbol; runNwReplay();
+  } catch (e) { $("#nwResult").innerHTML = errBox(e, "No nights available"); }
+}
+const runNwReplay = debounce(async () => {
+  const body = { symbol: state.symbol, start: $("#nwNight").value, side: state.nw.side, size: Math.max(1, Math.round(parseFloat($("#nwRSize").value) || 100)),
+    leverage: Math.max(1, Math.min(100, parseFloat($("#nwRLev").value) || 10)), loss_budget_usd: Math.max(1, parseFloat($("#nwRBudget").value) || 100),
+    min_liq_moves: Math.max(0.5, parseFloat($("#nwRLiq").value) || 2), hours: 24 };
+  if (!body.start) return;
+  try {
+    const r = await api("/api/v1/watch/replay", body);
+    const w = r.without, wi = r.with;
+    $("#nwResult").innerHTML = `
+      <div><div class="k">Without Night Watch</div><div class="v ${w.pnl_usd >= 0 ? "up" : "down"}">${usd(w.pnl_usd, 2)}</div><div class="d">${w.liquidated ? "<b class='down'>Liquidated</b> at " + esc(w.liquidated_at.slice(11, 16)) + " UTC, margin " + usd(r.margin_usd, 2) + " gone" : "Held to the end of the night"}</div></div>
+      <div><div class="k">With Night Watch</div><div class="v ${wi.pnl_usd >= 0 ? "up" : "down"}">${usd(wi.pnl_usd, 2)}</div><div class="d">${wi.liquidated ? "Still liquidated" : wi.exit === "stopped" ? "Exited at the protective stop" : "Not liquidated"} · ${wi.orders} protective order${wi.orders === 1 ? "" : "s"}</div></div>
+      <div><div class="k">Difference</div><div class="v ${r.saved_usd >= 0 ? "up" : "down"}">${r.saved_usd >= 0 ? "+" : ""}${usd(r.saved_usd, 2)}</div><div class="d">${r.saved_usd >= 0 ? "kept by the trader" : "cost of protection this night"}</div></div>
+      <div><div class="k">Position</div><div class="v">${esc(r.side)} ${r.size}</div><div class="d">${esc(r.leverage)}× · entry ${fmt(r.entry, 2)} · liquidation ${fmt(r.liquidation_price, 2)}</div></div>`;
+    drawNwChart(r);
+    renderNwEvents(r.timeline.filter((e) => e.action !== "HOLD" || r.timeline.length < 30).map((e) => ({ time: Date.parse(e.time) / 1000, event: "watch." + e.action.toLowerCase(),
+      payload: { symbol: "", reason: (e.reason || "") + (e.closed ? ` Closed ${e.closed}.` : "") + (e.stop_price ? ` Stop ${fmt(e.stop_price, 2)}.` : "") } })), $("#nwReplayTl"));
+  } catch (e) { $("#nwResult").innerHTML = errBox(e, "Replay failed"); }
+}, 250);
+function drawNwChart(r) {
+  const el = $("#nwChart"); if (!window.LightweightCharts || !el) return;
+  if (!state.charts.nw) {
+    const c = chartColors();
+    state.charts.nw = LightweightCharts.createChart(el, { height: el.clientHeight || 320,
+      layout: { background: { color: "transparent" }, textColor: c.text, fontFamily: "-apple-system, BlinkMacSystemFont, Inter, system-ui, sans-serif", fontSize: 11.5 },
+      grid: { vertLines: { visible: false }, horzLines: { color: c.grid, style: 1 } }, rightPriceScale: { borderVisible: false },
+      timeScale: { borderVisible: false, timeVisible: true, secondsVisible: false }, handleScale: { mouseWheel: true, pinch: true } });
+    let lastW = el.clientWidth;
+    new ResizeObserver(() => { const w = el.clientWidth; state.charts.nw.applyOptions({ width: w }); if (lastW < 50 && w >= 50) state.charts.nw.timeScale().fitContent(); lastW = w; }).observe(el);
+  }
+  const ch = state.charts.nw, c = chartColors();
+  if (state.charts.nwSeries) ch.removeSeries(state.charts.nwSeries);
+  const sr = state.charts.nwSeries = ch.addCandlestickSeries({ upColor: c.up, downColor: c.down, wickUpColor: c.up, wickDownColor: c.down, borderVisible: false });
+  sr.setData(r.prices);
+  sr.createPriceLine({ price: r.liquidation_price, color: c.down, lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "liquidation" });
+  sr.createPriceLine({ price: r.entry, color: c.text, lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: "entry" });
+  const stops = r.timeline.filter((e) => e.stop_price);
+  stops.forEach((e) => sr.createPriceLine({ price: e.stop_price, color: hexOf("--hedge"), lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: "Night Watch stop" }));
+  const hour = (iso) => Math.floor(Date.parse(iso) / 1000 / 3600) * 3600;
+  const marks = [];
+  r.timeline.forEach((e) => {
+    if (e.action === "HEDGE") marks.push({ time: hour(e.time), position: r.side === "long" ? "aboveBar" : "belowBar", color: hexOf("--hedge"), shape: "circle", text: "cut " + e.closed });
+    if (e.action === "STOP") marks.push({ time: hour(e.time), position: "aboveBar", color: hexOf("--hedge"), shape: "square", text: "stop set" });
+    if (e.action === "STOPPED") marks.push({ time: hour(e.time), position: "belowBar", color: hexOf("--resize"), shape: r.side === "long" ? "arrowDown" : "arrowUp", text: "exit" });
+  });
+  if (r.without.liquidated) marks.push({ time: hour(r.without.liquidated_at), position: r.side === "long" ? "belowBar" : "aboveBar", color: c.down, shape: "arrowUp", text: "liquidated without NW" });
+  marks.sort((a, b) => a.time - b.time);
+  sr.setMarkers(marks);
+  ch.timeScale().fitContent();
+}
+
+/* history study */
+let nwStudyFor = null;
+async function loadNwStudy() {
+  if (nwStudyFor === state.symbol) return;
+  nwStudyFor = state.symbol;
+  $("#nwStudyMeta").textContent = `Computing every night of ${state.symbol} history…`;
+  try {
+    const s = await api("/api/v1/watch/study/" + state.symbol);
+    const t = s.total, b = $$("#nwStudySum b");
+    [String(t.nights), String(t.liquidated_without), String(t.liquidated_with), usd(t.margin_lost_without_usd)].forEach((v, i) => { b[i].classList.remove("skel"); b[i].textContent = v; });
+    $("#nwStudyTable tbody").innerHTML = s.rows.map((x) => `<tr><td><b>${esc(x.leverage)}×</b></td><td class="r">${x.nights}</td><td class="r down">${x.liquidated_without}</td><td class="r">${x.liquidated_with}</td><td class="r up"><b>${x.prevented}</b></td><td class="r">${usd(x.margin_lost_without_usd)}</td><td class="r">${x.orders.toLocaleString()}</td></tr>`).join("");
+    $("#nwStudyMeta").textContent = `${state.symbol} · ${s.history_from.slice(0, 10)} → ${s.history_to.slice(0, 10)} · real Delta hourly candles`;
+    $("#nwStudyMethod").textContent = "Method: " + s.method + " Every protective order is a real reduce-only order on Delta, so protection adds order flow instead of removing it.";
+  } catch (e) { nwStudyFor = null; $("#nwStudyTable tbody").innerHTML = `<tr><td colspan="7">${errBox(e, "Study unavailable")}</td></tr>`; }
+}
+function initNw() {
+  $("#nwOn").addEventListener("click", (e) => { const b = e.target.closest("button[data-on]"); if (b) nwSaveConfig({ enabled: b.dataset.on === "1" }); });
+  $("#nwMode").addEventListener("click", (e) => { const b = e.target.closest("button[data-mode]"); if (!b) return;
+    if (b.dataset.mode === "auto" && !window.confirm("Auto-protect sends reduce-only orders and stops to your Delta account without asking. They can only shrink your positions. Turn it on?")) return;
+    nwSaveConfig({ mode: b.dataset.mode }); });
+  ["#nwBudget", "#nwLiq", "#nwHorizon"].forEach((id) => $(id).addEventListener("change", () => nwSaveConfig({})));
+  $("#nwCheck").addEventListener("click", nwCheckNow);
+  $("#nwLive").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-nwact]"); if (!b) return;
+    b.disabled = true; b.textContent = "Sending…";
+    try { const r = await api("/api/v1/watch/act", { action_id: b.dataset.nwact }); b.textContent = r.delta_order_id ? "Sent · #" + r.delta_order_id : "Sent"; }
+    catch (er) { b.textContent = er.message; }
+    setTimeout(() => { loadNw(); loadDesk(); }, 1500);
+  });
+  $("#nwBriefH").addEventListener("click", (e) => { const b = e.target.closest("button[data-h]"); if (!b) return; state.nw.briefH = +b.dataset.h; nwSegSet("nwBriefH", "h", b.dataset.h); loadNwBrief(); });
+  bindSeg($("#nwSide"), "side", (v) => { state.nw.side = v; runNwReplay(); });
+  $$("#nwReplayForm input, #nwReplayForm select").forEach((i) => i.addEventListener("input", runNwReplay));
+}
+
 /* ── views (top bar) ─────────────────────────────────────────────────────────── */
-const VIEWS = ["landing", "markets", "trade", "guard", "contract", "protect", "value", "activity", "beta"];
+const VIEWS = ["landing", "markets", "trade", "watch", "guard", "contract", "protect", "value", "activity", "beta"];
 function route() {
   const h = (location.hash && location.hash !== "#/" && location.hash !== "#") ? location.hash : "#/landing";
   let view = null, target = null;
@@ -472,6 +644,8 @@ function route() {
   if (target && target.dataset.view !== "all") requestAnimationFrame(() => target.scrollIntoView({ block: "start" })); else window.scrollTo({ top: 0 });
   clearInterval(state.scan.timer);
   if (view === "beta") { loadScanner(); state.scan.timer = setInterval(loadScanner, 10000); }
+  clearInterval(state.nw.timer);
+  if (view === "watch") { loadNw(); loadNwNights(); loadNwStudy(); state.nw.timer = setInterval(loadNw, 10000); }
   if (view === "value" && !$("#pane-replay").hidden) loadReplay();
   document.title = view === "landing" ? "Sentinel · Every order, checked" : `Sentinel · ${view[0].toUpperCase() + view.slice(1)}`;
   if (state.charts.main && (view === "markets" || view === "trade")) requestAnimationFrame(() => state.charts.main.applyOptions({ width: $("#miniChart").clientWidth }));
@@ -1260,7 +1434,7 @@ function rerenderCharts() {
 }
 
 function init() {
-  initTips(); initSliders(); initScanner(); loadTicker();
+  initTips(); initSliders(); initScanner(); initNw(); loadTicker();
   window.addEventListener("hashchange", route); route();
   bindSeg($("#chartType"), "ct", (v) => { state.chartType = v; setSeries(); });
   const autoCheck = debounce(() => runCheck(alertBody()), 400);
@@ -1298,6 +1472,7 @@ function init() {
     $$(".top-actions .seg button").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
     if (state.decision) renderDecision(state.decision);
     if (state.plan) renderProtect(state.plan);
+    if (document.body.dataset.view === "watch") loadNwBrief();
   });
   $("#themeBtn").addEventListener("click", () => {
     const t = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";

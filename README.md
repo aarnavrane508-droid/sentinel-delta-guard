@@ -27,6 +27,8 @@ Sentinel sits between the alert and the order. For every alert it checks **live 
 
 **Trade desk.** Buy/Sell market or limit orders with optional stop-loss/take-profit, quick size chips with live notional, and Sentinel's verdict previewed as you type; positions with Close and Protect, open orders with Cancel, and recent fills with Delta order ids. Every order is placed through **your Delta API key**, so it appears on the Delta portal with the same id. The engine is position-aware: an alert that flips you closes first (reduce-only, always allowed) and only the new exposure is guarded.
 
+**Night Watch: a guard for open positions.** Every 30 s Sentinel checks your real Delta positions: how much a bad overnight move could cost (EWMA VaR) and how close liquidation is. Above your limit it alerts you, prepares a reduce-only hedge or stop for one-click sending, or places it automatically. A morning brief tells you what happened. **Replay a real night** (for example the Dec 2026 −20% crash) shows the same position with and without Night Watch. Across every night of BTCUSD history on Delta, 20× liquidations fall from 50 to 6.
+
 **Beta mode: Live Risk Scanner.** Exchange-wide pre-trade risk for all 250 Delta perpetuals: today's volatility from the real 24h range (Parkinson 1980), the **safe leverage** under the guard's own "liquidation ≥ 3 daily moves away" rule, annualised funding, live spread and a calm / elevated / extreme / thin tier.
 
 **Live market view.** Candlesticks (or line / bars) streamed from Delta's public WebSocket: the last-traded price and the forming candle update on every real trade.

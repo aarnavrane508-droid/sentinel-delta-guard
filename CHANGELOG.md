@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.7.0 (2026-12-17): Night Watch
+- **Night Watch** (`sentinel_core/watch.py`, `app/services/nightwatch.py`, view `#/watch`): a guard for positions that are already open.
+  - Every 30 s it reads the real signed Delta positions, the live mark and EWMA volatility, and computes 95% loss risk over the horizon and liquidation distance in ordinary moves. It then decides HOLD / ALERT / HEDGE (reduce-only cut back inside the loss budget) / STOP (protective stop half-way to liquidation).
+  - Modes: alert, prepare (one-click send) or auto. Every action is reduce-only.
+  - A morning brief in EN/HI/Hinglish is built from stored events.
+- **Replay a real night:** hour-by-hour replay on real Delta candles, past-only, with and without Night Watch. Inputs: night, side, size, leverage, loss limit, buffer. The candle chart marks the cuts, stop and liquidation.
+- **For Delta:** a liquidation study over every night of history. BTCUSD 2024-05 → 2026-12: 20× liquidations 50 → 6, 10× 6 → 2, $24.4k of margin that would have been wiped out.
+- API: `GET /watch`, `POST /watch/config`, `POST /watch/tick`, `POST /watch/act`, `GET /watch/brief`, `GET /watch/nights/{symbol}`, `POST /watch/replay`, `GET /watch/study/{symbol}`.
+- Verified live on testnet: a 68-contract BTC long showed 95% risk of $99.23 against a $50 limit, and Night Watch prepared a reduce-only sell of 34. Nothing is sent in prepare mode until confirmed.
+
 ## 1.6.0 (2026-12-17)
 - **Landing page** (`#/`, the default view): a full-bleed live price mosaic of Delta's most traded perpetuals (each tile tinted by its real 24h move, pulsing on change), a self-drawing Sentinel shield, a headline, and real counters (perpetuals watched, today's median safe leverage, decisions on record, guard round-trip p50). **Get started** opens Markets.
 - **Blocky tiled layout:** sharp-edged blocks that share 1 px seams (sections, desk, receipt and checks, contract, KPIs, stats, heat map); controls use 2 px corners.

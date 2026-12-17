@@ -17,6 +17,11 @@ Setup before going on: server warm (`/ready` true), browser at 100% zoom in ligh
 ## Override (if asked "can the trader still trade?")
 Yes. On a BLOCK the ticket shows *Override Sentinel…*: the security notice lists the exact failed checks with numbers, the trader ticks the acknowledgement and types OVERRIDE, and the original order is sent. It is logged and limited to 5 per hour, and the journal tracks override P&L so traders see whether overriding helps them. Duplicate or stale alerts, dead data, the kill switch and fat-finger prices can never be overridden, and bots can never override.
 
+## Night Watch segment (about 1 minute)
+1. Open **Night Watch**. The live card shows the real testnet BTC long, its possible 8-hour loss against the limit, and the liquidation distance. Change **Max loss** to 200 and it goes back to HOLD; set it to 20 and it prepares a reduce-only hedge with **Send to Delta**.
+2. **Replay a real night:** choose the flash-crash night and 10×. Without Night Watch the position is liquidated; with it, it is cut and stopped out. Judges change size, leverage and limit and see the result change.
+3. **For Delta:** the history table shows liquidations prevented, with protective orders as extra order flow.
+
 ## 12 likely judge questions
 1. **Where is the AI?** Auditable statistical learning on live Delta data: past-only regime classification, empirical-Bayes edge estimates per regime learned walk-forward, CUSUM drift detection against the strategy's own backtest, and EWMA VaR. An LLM only narrates the computed numbers and is never in the decision path. We also test our own AI: the self-calibration chart shows the regime-edge prediction is weak on its own (rank correlation ~0.03), and we say so. The guard's value comes mostly from risk, leverage, slippage and drift checks that need no forecast. That is deliberate, because an order gate must be deterministic and explainable.
 2. **All strategies grade D. Is that bad?** No. These are the templates retail traders actually run, and on Delta's own data they lose after fees. That is the strongest argument for a guard. A strategy with a real edge grades better and sees more ALLOWs (calm-trend replay).

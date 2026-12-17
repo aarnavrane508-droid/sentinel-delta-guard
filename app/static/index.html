@@ -28,6 +28,7 @@
       <ol>
         <li><a href="#/markets" data-nav="markets">Markets</a></li>
         <li><a href="#/trade" data-nav="trade">Trade</a></li>
+        <li><a href="#/watch" data-nav="watch" class="nw-link">Night Watch</a></li>
         <li><a href="#/guard" data-nav="guard">Guard</a></li>
         <li><a href="#/contract" data-nav="contract">Contract</a></li>
         <li><a href="#/protect" data-nav="protect">Protect</a></li>
@@ -80,7 +81,8 @@
       <a href="#/guard"><b>Pre-trade guard</b><span>ALLOW · RESIZE · BLOCK, from seven live checks</span></a>
       <a href="#/contract"><b>Health Contract</b><span>an honest grade for every Algo Builder strategy</span></a>
       <a href="#/trade"><b>Guarded trading</b><span>orders, closes and hedges on your Delta account</span></a>
-      <a href="#/beta"><b>Risk scanner</b><span>safe leverage for all Delta perpetuals, live</span></a>
+      <a href="#/watch"><b>Night Watch</b><span>guards open positions while you sleep</span></a>
+      <a href="#/beta" class="hide-sm"><b>Risk scanner</b><span>safe leverage for all Delta perpetuals, live</span></a>
     </div>
   </section>
 
@@ -331,6 +333,65 @@
       <div class="table-wrap"><table class="log" id="logTable"><caption class="sr-only">Decisions, orders and hedges, newest first</caption>
         <thead><tr><th scope="col">Time</th><th scope="col">Event</th><th scope="col">Instrument</th><th scope="col">Requested → sent</th><th scope="col">Mode</th><th scope="col">Why</th></tr></thead>
         <tbody><tr><td colspan="6" class="empty">No activity yet.</td></tr></tbody></table></div>
+    </section>
+
+    <section class="card" id="watch" data-view="watch" aria-labelledby="hnw">
+      <header class="card-h">
+        <div class="titles"><span class="eyebrow">Night Watch</span><h2 id="hnw">Guard my open positions</h2></div>
+        <span class="meta" id="nwMeta">Checks your real Delta positions every 30 seconds and acts before a bad night turns into a liquidation.</span>
+      </header>
+      <div class="nw-grid">
+        <div class="nw-controls">
+          <div class="nw-row"><span class="lbl">Night Watch</span>
+            <div class="seg" role="group" aria-label="Night Watch on or off" id="nwOn">
+              <button type="button" data-on="1" aria-pressed="false">On</button><button type="button" data-on="0" class="on" aria-pressed="true">Off</button></div></div>
+          <div class="nw-row"><span class="lbl"><span class="term" tabindex="0" data-tip="Alert: only tell me. Prepare: get the safe order ready, I press send. Auto: send it for me (reduce-only, it can only shrink my position).">When risk is too high</span></span>
+            <div class="seg" role="group" aria-label="Mode" id="nwMode">
+              <button type="button" data-mode="alert" aria-pressed="false">Alert me</button>
+              <button type="button" data-mode="prepare" class="on" aria-pressed="true">Prepare</button>
+              <button type="button" data-mode="auto" aria-pressed="false">Auto-protect</button></div></div>
+          <label class="field">Max loss I accept <span class="hint">USD, 1-in-20 bad move</span><input id="nwBudget" type="number" min="1" step="1" value="50"></label>
+          <label class="field">Keep liquidation away by <span class="hint">ordinary moves</span><input id="nwLiq" type="number" min="0.5" max="10" step="0.5" value="2"></label>
+          <label class="field">Over the next <span class="hint">hours</span><input id="nwHorizon" type="number" min="1" max="48" step="1" value="8"></label>
+          <div class="actions"><button type="button" class="btn primary" id="nwCheck">Check now</button><span class="small muted" id="nwSaved"></span></div>
+        </div>
+        <div class="nw-live" id="nwLive"><div class="empty">Turn Night Watch on, or press Check now, to read your Delta positions.</div></div>
+      </div>
+      <div class="nw-grid nw-lower">
+        <div class="nw-brief"><div class="acct-h"><b>Morning brief</b><div class="seg small" role="group" aria-label="Brief period" id="nwBriefH">
+          <button type="button" data-h="1" aria-pressed="false">1h</button><button type="button" data-h="12" class="on" aria-pressed="true">12h</button><button type="button" data-h="24" aria-pressed="false">24h</button></div></div>
+          <p class="nw-brief-text" id="nwBrief">—</p><dl class="jsum nw-counts" id="nwCounts"></dl></div>
+        <div class="nw-events"><div class="acct-h"><b>What Night Watch did</b></div><ol class="nw-timeline" id="nwEvents"><li class="muted small">No events yet.</li></ol></div>
+      </div>
+    </section>
+
+    <section class="card" id="watchReplay" data-view="watch" aria-labelledby="hnwr">
+      <header class="card-h">
+        <div class="titles"><span class="eyebrow">Replay a real night</span><h2 id="hnwr">Would Night Watch have saved you?</h2></div>
+        <span class="meta">Real Delta hourly candles. Each decision uses only what was known at that hour.</span>
+      </header>
+      <form class="nw-replay-form" id="nwReplayForm" novalidate>
+        <label class="field wide2">Night <select id="nwNight"></select></label>
+        <div class="field"><span class="lbl">Position</span><div class="seg" role="group" aria-label="Side" id="nwSide">
+          <button type="button" data-side="long" class="on buy" aria-pressed="true">Long</button><button type="button" data-side="short" class="sell" aria-pressed="false">Short</button></div></div>
+        <label class="field">Size <span class="hint">contracts</span><input id="nwRSize" type="number" min="1" value="100"></label>
+        <label class="field">Leverage <span class="hint">×</span><input id="nwRLev" type="number" min="1" max="100" value="10"></label>
+        <label class="field">Max loss <span class="hint">USD</span><input id="nwRBudget" type="number" min="1" value="100"></label>
+        <label class="field">Liquidation buffer <span class="hint">moves</span><input id="nwRLiq" type="number" min="0.5" max="10" step="0.5" value="2"></label>
+      </form>
+      <div class="nw-result" id="nwResult"><div class="skel block"></div></div>
+      <div class="nw-replay-chart"><div id="nwChart" class="nw-chart" role="img" aria-label="Replayed night: candles, liquidation line and Night Watch actions"></div></div>
+      <details class="more"><summary>Hour by hour <span class="muted">every decision Night Watch made</span></summary><ol class="nw-timeline" id="nwReplayTl"></ol></details>
+    </section>
+
+    <section class="card" id="watchStudy" data-view="watch" aria-labelledby="hnws">
+      <header class="card-h">
+        <div class="titles"><span class="eyebrow">For Delta</span><h2 id="hnws">Liquidations prevented on Delta's own history</h2></div>
+        <span class="meta" id="nwStudyMeta">Every night, long and short, replayed with and without Night Watch.</span>
+      </header>
+      <dl class="jsum" id="nwStudySum"><div>Nights × positions<b class="skel">&nbsp;</b></div><div>Liquidated without<b class="skel">&nbsp;</b></div><div>Liquidated with Night Watch<b class="skel">&nbsp;</b></div><div>Margin wiped out without<b class="skel">&nbsp;</b></div></dl>
+      <div class="table-wrap"><table class="log" id="nwStudyTable"><thead><tr><th scope="col">Leverage</th><th scope="col" class="r">Positions</th><th scope="col" class="r">Liquidated without</th><th scope="col" class="r">With Night Watch</th><th scope="col" class="r">Prevented</th><th scope="col" class="r">Margin lost without</th><th scope="col" class="r">Protective orders</th></tr></thead><tbody><tr><td colspan="7"><div class="skel block"></div></td></tr></tbody></table></div>
+      <p class="small muted" id="nwStudyMethod"></p>
     </section>
 
     <section class="card" id="beta" data-view="beta" aria-labelledby="hbeta">
