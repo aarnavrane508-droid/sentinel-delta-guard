@@ -1,6 +1,6 @@
 # Deployment plan
 
-> **STATUS: NOT YET EXECUTED. We deploy afterwards.** Nothing in this file has been run against any cloud account, server, domain, tunnel or DNS. The app has only been run and tested locally.
+> **STATUS (17 Dec 2026): Option 2 is live.** A Cloudflare quick tunnel serves the app from the team laptop, whose IP is whitelisted on the Delta key. It runs over HTTP/2 (`--protocol http2`) because the campus network blocks QUIC/UDP. The `*.trycloudflare.com` link changes whenever the tunnel restarts. Option 1 (a static-IP server in India) is not executed.
 
 ## Why hosting needs care
 Delta trading keys work only from **whitelisted Indian IP addresses**. The host must have a **static Indian IP**, and that IP must be added to the Delta key's whitelist. Free PaaS hosts (Render, Railway, Fly free tier) have shared or changing non-Indian IPs and will not work for orders.
@@ -23,7 +23,7 @@ Delta trading keys work only from **whitelisted Indian IP addresses**. The host 
 10. Secrets: environment only. Rotate the Delta key if the server is ever shared. Never print the env in logs or CI.
 
 ## Option 2 (fallback): laptop + Cloudflare Tunnel
-- `cloudflared tunnel --url http://localhost:8000` gives a public HTTPS URL with no open ports.
+- `cloudflared tunnel --no-autoupdate --protocol http2 --url http://127.0.0.1:8000` gives a public HTTPS URL with no open ports (install: `winget install Cloudflare.cloudflared`). Use `--protocol http2` on networks that block UDP.
 - **The laptop's public IP must be whitelisted on the Delta key**, and it changes with the network. **Campus Wi-Fi is not a reliable IP**: it may be shared, NATed, or rotate. Use a phone hotspot with a known IP, and re-check the whitelist on the day. (Observed during the build: this laptop's public IP changed from 1.39.30.168 to 103.21.125.86 within a few hours on the same campus.)
 - The laptop must stay awake and online.
 
