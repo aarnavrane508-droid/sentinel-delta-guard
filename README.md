@@ -71,6 +71,7 @@ python -m uvicorn app.main:app --port 8000        # open http://127.0.0.1:8000
 Without a key, everything except the account and orders still runs on live Delta data. Public link: `cloudflared tunnel --protocol http2 --url http://127.0.0.1:8000`. Fixed-IP server: [`deploy/setup_server.sh`](deploy/setup_server.sh).
 
 ## Honest limits
+- **The live link is a demo:** it works from any network. Prices, charts and every check are live Delta data; the account (wallet, position, 46 orders, 41 fills, journal) is a recorded testnet snapshot, and placing new orders is turned off there.
 - **Testnet only, from a whitelisted IP:** orders go to Delta testnet, and the trading key works only from a whitelisted Indian IP. On other networks, the app shows which IP to whitelist.
 - **Simulated users:** user behaviour in the value model is simulated and labelled. The prices and the engine are real.
 - **Weak strategy templates:** all four templates grade **D** on Delta's history, and we publish that.
