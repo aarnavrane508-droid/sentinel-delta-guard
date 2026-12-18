@@ -36,7 +36,7 @@
 - **Safe by design:** hard stops (stale alerts, missing data, kill switch, fat-finger prices) always block; every error fails safe.
 
 ## Proof, from the app on real Delta data
-- **Liquidations:** **209 → 32 (−85%)** across every night of BTC and ETH history (11,040 positions), about **$47,000** of margin kept.
+- **Liquidations:** **209 → 32 (−85%)** across every night of BTC and ETH history (11,040 positions), cutting the margin wiped out by liquidations from about **$47,000 to $8,400**.
 - **Real crash night** (4–5 Dec 2026, BTC −20.5%, 10×): **−$514 liquidated** without Sentinel, **−$45 stopped out** with Night Watch.
 - **Guard replay:** P&L **−$898 → −$116**; the trades it warned against would have lost $742.
 - **Value for Delta** (750 simulated users, real prices): 90-day survival **59.5% → 77.1%**, lifetime fees per user **+42%**, at a cost of **−19.5%** first-quarter volume (shown in the app).
